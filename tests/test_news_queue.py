@@ -24,12 +24,12 @@ def seed(n, count=3, photos=False):
     n.db.commit()
 
 
-def test_photo_credit_comes_before_title_and_only_with_photo():
+def test_photo_credit_follows_summary_and_only_with_photo():
     soup=BeautifulSoup('<figcaption class="article__picture-caption"><span class="article__picture-description">Фото: администрация МО Певек</span></figcaption>','html.parser')
     assert photo_author(soup)=='администрация МО Певек'
     data={'ai_title':'Заголовок','summary':'Пересказ','photo_author':photo_author(soup),'hashtags':['#Россия']}
     text=format_post(data,'https://example.org/news.html',photo_attached=True)
-    assert text.startswith('📸 Фото: администрация МО Певек\n\n**Заголовок**')
+    assert text.startswith('**Заголовок**\n\nПересказ\n\n📸 Фото: администрация МО Певек\n\nПодробности на сайте:')
     assert 'Подробности на сайте: [МК на Чукотке](https://example.org/news.html)' in text
     assert 'Источник:' not in text
     assert '📸' not in format_post(data,'https://example.org/news.html')
@@ -143,7 +143,7 @@ def test_old_photo_draft_loads_credit_before_sending_without_ai(tmp_path):
         n.request=AsyncMock(side_effect=[b'<meta property="og:image" content="/new.jpg"><span class="article__picture-description">Photo author</span>',b'photo-bytes'])
         n.generate=AsyncMock();n.send=AsyncMock(return_value={'id':'photo-mid'})
         await n.publish(1,[123])
-        assert n.send.call_args.args[1].startswith('📸 Фото: Photo author\n\n**Заголовок 1**')
+        assert n.send.call_args.args[1].startswith('**Заголовок 1**\n\nКраткий пересказ\n\n📸 Фото: Photo author\n\nПодробности на сайте:')
         assert n.send.call_args.args[2]==b'photo-bytes'
         assert n.request.call_args.args==('GET','https://example.org/new.jpg')
         n.generate.assert_not_awaited()

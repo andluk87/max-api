@@ -181,8 +181,9 @@ def format_post(data, url, photo_attached=False):
     source = data.get('source') or 'МК на Чукотке'
     source = source.replace('[', '').replace(']', '')
     url = url.replace('(', '%28').replace(')', '%29')
-    credit = '📸 Фото: ' + data['photo_author'] + '\n\n' if photo_attached and data.get('photo_author') else ''
-    text = credit + '**' + data['ai_title'] + '**\n\n' + data['summary']
+    text = '**' + data['ai_title'] + '**\n\n' + data['summary']
+    if photo_attached and data.get('photo_author'):
+        text += '\n\n📸 Фото: ' + data['photo_author']
     text += '\n\nПодробности на сайте: [' + source + '](' + url + ')'
     text += '\n\n**МК на Чукотке в [MAX](' + PUBLICATION_LINKS['max'] + ') | [ТГ](' + PUBLICATION_LINKS['telegram'] + ') | [ВК](' + PUBLICATION_LINKS['vk'] + ')**'
     tags = data.get('hashtags', [])

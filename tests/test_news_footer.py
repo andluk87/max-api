@@ -26,7 +26,7 @@ def test_photo_credit_is_conditional_but_footer_always_present():
     data={'ai_title':'Заголовок','summary':'Пересказ','photo_author':'Автор фото'}
     with_photo=format_post(data,'https://example.org/a.html',photo_attached=True)
     without_photo=format_post(data,'https://example.org/a.html',photo_attached=False)
-    assert with_photo.startswith('📸 Фото: Автор фото\n\n**Заголовок**')
+    assert with_photo.startswith('**Заголовок**\n\nПересказ\n\n📸 Фото: Автор фото\n\nПодробности на сайте:')
     assert 'Фото:' not in without_photo
     for text in (with_photo,without_photo):
         assert all(url in text for url in PUBLICATION_LINKS.values())
