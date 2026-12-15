@@ -129,6 +129,11 @@ class ArchiveImport(BaseModel):
     url: str = Field(min_length=1, max_length=2000)
 
 
+class QueueCancel(BaseModel):
+    article_id: int | None = None
+    chat_id: int | None = None
+
+
 class Edit(BaseModel):
     title: str = Field(min_length=1, max_length=300)
     summary: str = Field(min_length=1, max_length=2500)
@@ -457,6 +462,40 @@ class News:
                 self.log('Обработка статьи завершилась ошибкой: ' + str(exc))
             self.db.commit()
 
+    def queue_items(self):
+        rows = self.db.execute("""SELECT d.*,a.data,t.name,t.photos FROM deliveries d
+            JOIN articles a ON a.id=d.article_id
+            LEFT JOIN destinations t ON t.chat_id=d.chat_id
+            WHERE d.status IN ('queued','sending') ORDER BY d.created,d.article_id,d.chat_id""").fetchall()
+        return [dict(article_id=r['article_id'],chat_id=str(r['chat_id']),status=r['status'],
+                     created=r['created'],recipient=r['name'] or str(r['chat_id']),
+                     title=json.loads(r['data']).get('ai_title') or json.loads(r['data']).get('title') or 'Новость #'+str(r['article_id'])) for r in rows]
+
+    def cancel_queue(self, article_id=None, chat_id=None):
+        clauses = ["status='queued'"]
+        values = []
+        if article_id is not None:
+            clauses.append('article_id=?'); values.append(article_id)
+        if chat_id is not None:
+            clauses.append('chat_id=?'); values.append(chat_id)
+        condition = ' AND '.join(clauses)
+        affected = self.db.execute('SELECT DISTINCT article_id FROM deliveries WHERE '+condition, values).fetchall()
+        count = self.db.execute("UPDATE deliveries SET status='cancelled',error=NULL WHERE "+condition, values).rowcount
+        for affected_row in affected:
+            ident = affected_row['article_id']
+            article_row = self.db.execute('SELECT * FROM articles WHERE id=?', (ident,)).fetchone()
+            if article_row is None:
+                continue
+            data = dict(json.loads(article_row['data']),manual_only=True,queue_cancelled=True)
+            active = self.db.execute("SELECT 1 FROM deliveries WHERE article_id=? AND status IN ('queued','sending')",(ident,)).fetchone()
+            sent = self.db.execute("SELECT 1 FROM deliveries WHERE article_id=? AND status='sent'",(ident,)).fetchone()
+            status = 'published' if sent else 'queued' if active else 'draft'
+            self.db.execute('UPDATE articles SET data=?,status=?,error=NULL WHERE id=?',(json.dumps(data),status,ident))
+        self.db.commit()
+        if count:
+            self.log('Отменено ожидающих отправок: '+str(count))
+        return count
+
     async def publish(self, ident, recipients=None, *, deliver_now=True):
         cfg = self.settings()
         if not cfg.enabled or cfg.paused:
@@ -475,6 +514,8 @@ class News:
         for target in targets:
             cursor = self.db.execute("INSERT INTO deliveries VALUES (?,?,'queued',NULL,?,NULL) ON CONFLICT(article_id,chat_id) DO UPDATE SET status='queued',created=excluded.created,error=NULL WHERE deliveries.status='cancelled'", (ident, target['chat_id'], self.clock()))
             added += cursor.rowcount
+        if added and data.pop('queue_cancelled',None):
+            self.db.execute('UPDATE articles SET data=? WHERE id=?',(json.dumps(data),ident))
         if added and row['status'] != 'published':
             self.db.execute("UPDATE articles SET status='queued' WHERE id=?", (ident,))
         self.db.commit()
@@ -625,6 +666,8 @@ class News:
         if row['status'] != 'draft':
             return ''
         data = json.loads(row['data'])
+        if data.get('queue_cancelled'):
+            return 'Снята с очереди. Требуется явное подтверждение для повторной публикации'
         if data.get('manual_only'):
             return 'Ручная копия: требуется подтверждение или отдельное разрешение автопубликации'
         if not data.get('ai_title') or not data.get('summary'):
@@ -700,7 +743,26 @@ def install(gateway=None, *, app=None, provider=None, prefix='/api/admin/news', 
     async def state():
         n = module()
         cfg = n.settings()
-        return {'post_links': PUBLICATION_LINKS, 'publication': n.publication_diagnostics(), 'yandex_key_configured': n.yandex_key.configured(), 'scan': n.get('scan'), 'settings': n.settings().model_dump(), 'destinations': [dict(r, chat_id=str(r['chat_id'])) for r in n.db.execute('SELECT * FROM destinations')], 'articles': [dict(r, url=original_url(r), data=json.loads(r['data']), publication_note=n.publication_note(r,cfg)) for r in n.db.execute("SELECT * FROM articles WHERE status!='baseline' ORDER BY id DESC LIMIT 200")], 'deliveries': [dict(r, chat_id=str(r['chat_id'])) for r in n.db.execute('SELECT * FROM deliveries ORDER BY created DESC LIMIT 500')], 'logs': [dict(r) for r in n.db.execute('SELECT * FROM logs ORDER BY id DESC LIMIT 100')]}
+        return {'queue': n.queue_items(), 'post_links': PUBLICATION_LINKS, 'publication': n.publication_diagnostics(), 'yandex_key_configured': n.yandex_key.configured(), 'scan': n.get('scan'), 'settings': n.settings().model_dump(), 'destinations': [dict(r, chat_id=str(r['chat_id'])) for r in n.db.execute('SELECT * FROM destinations')], 'articles': [dict(r, url=original_url(r), data=json.loads(r['data']), publication_note=n.publication_note(r,cfg)) for r in n.db.execute("SELECT * FROM articles WHERE status!='baseline' ORDER BY id DESC LIMIT 200")], 'deliveries': [dict(r, chat_id=str(r['chat_id'])) for r in n.db.execute('SELECT * FROM deliveries ORDER BY created DESC LIMIT 500')], 'logs': [dict(r) for r in n.db.execute('SELECT * FROM logs ORDER BY id DESC LIMIT 100')]}
+
+    @router.get('/queue')
+    async def queued_posts():
+        return {'items': module().queue_items()}
+
+    @router.post('/queue/clear')
+    async def clear_queue(value: QueueCancel):
+        n = module()
+        async with n.lock:
+            count = n.cancel_queue(value.article_id,value.chat_id)
+        return {'cancelled': count}
+
+    @router.get('/article/{ident}')
+    async def read_article(ident: int):
+        n = module()
+        row = n.db.execute('SELECT * FROM articles WHERE id=?',(ident,)).fetchone()
+        if row is None:
+            raise HTTPException(404,'Новость не найдена')
+        return dict(row,url=original_url(row),data=json.loads(row['data']),publication_note=n.publication_note(row,n.settings()),deliveries=[dict(d,chat_id=str(d['chat_id'])) for d in n.db.execute('SELECT * FROM deliveries WHERE article_id=?',(ident,))])
 
     @router.put('/yandex-key')
     async def save_yandex_key(value: YandexKey):
@@ -832,6 +894,7 @@ def install(gateway=None, *, app=None, provider=None, prefix='/api/admin/news', 
                 if row['status'] != 'draft':
                     raise ValueError('Разрешение можно изменить только у черновика')
                 data = dict(json.loads(row['data']), manual_only=False)
+                data.pop('queue_cancelled',None)
                 n.db.execute('UPDATE articles SET data=? WHERE id=?', (json.dumps(data),ident))
                 n.db.commit()
             elif action == 'publish':
