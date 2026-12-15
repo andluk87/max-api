@@ -234,6 +234,7 @@ class News:
         CREATE TABLE IF NOT EXISTS destinations(chat_id INTEGER PRIMARY KEY,name TEXT,enabled INTEGER,photos INTEGER);
         CREATE TABLE IF NOT EXISTS deliveries(article_id INTEGER,chat_id INTEGER,status TEXT,mid TEXT,created REAL,error TEXT,PRIMARY KEY(article_id,chat_id));
         CREATE TABLE IF NOT EXISTS logs(id INTEGER PRIMARY KEY,created REAL,message TEXT);
+        CREATE TABLE IF NOT EXISTS sent_posts(article_id INTEGER,chat_id INTEGER,payload TEXT,delete_state TEXT,deleted_at REAL,error TEXT,PRIMARY KEY(article_id,chat_id));
         ''')
         self.recover_interrupted_sends('Сервис перезапущен во время отправки; проверьте чат перед повтором')
         self.lock = asyncio.Lock()
@@ -241,6 +242,7 @@ class News:
         self.last = self.get('scan', {}).get('time', 0)
 
     def recover_interrupted_sends(self, message):
+        self.db.execute("UPDATE sent_posts SET delete_state='unknown',error='Сервис остановлен во время удаления; проверьте сообщение в MAX' WHERE delete_state='deleting'")
         self.db.execute("UPDATE deliveries SET status='unknown',error=?,created=? WHERE status='sending'", (message,self.clock()))
         self.db.execute("""UPDATE articles SET status='draft',error='Результат отправки неизвестен. Проверьте историю получателей.'
             WHERE status='queued' AND NOT EXISTS (SELECT 1 FROM deliveries WHERE article_id=articles.id AND status IN ('queued','sending','sent'))""")
@@ -462,6 +464,75 @@ class News:
                 self.log('Обработка статьи завершилась ошибкой: ' + str(exc))
             self.db.commit()
 
+    def delivery_view(self, row):
+        data = dict(row,chat_id=str(row['chat_id']))
+        post = self.db.execute('SELECT delete_state,deleted_at,error FROM sent_posts WHERE article_id=? AND chat_id=?',(row['article_id'],row['chat_id'])).fetchone()
+        if post:
+            data.update(delete_state=post['delete_state'],deleted_at=post['deleted_at'],delete_error=post['error'])
+        return data
+
+    def sent_delivery(self, ident, chat_id):
+        row = self.db.execute("SELECT * FROM deliveries WHERE article_id=? AND chat_id=? AND status='sent' AND mid IS NOT NULL",(ident,chat_id)).fetchone()
+        if row is None:
+            raise HTTPException(404,'Подтверждённая отправка этому получателю не найдена')
+        return row
+
+    async def read_sent(self, ident, chat_id):
+        row = self.sent_delivery(ident,chat_id)
+        post = self.db.execute('SELECT * FROM sent_posts WHERE article_id=? AND chat_id=?',(ident,chat_id)).fetchone()
+        snapshot = json.loads(post['payload']) if post and post['payload'] else None
+        if post and post['delete_state']=='deleted':
+            return {'delivery':self.delivery_view(row),'message':snapshot,'origin':'snapshot','notice':'Сообщение удалено из MAX. Показана сохранённая копия, если она доступна.'}
+        try:
+            message = await asyncio.wait_for(self.service().client.get_message(chat_id=chat_id,message_id=int(row['mid'])),30)
+            if message is None:
+                if post and post['delete_state'] in ('unknown','deleting'):
+                    self.db.execute("UPDATE sent_posts SET delete_state='deleted',deleted_at=?,error=NULL WHERE article_id=? AND chat_id=?",(self.clock(),ident,chat_id));self.db.commit()
+                return {'delivery':self.delivery_view(row),'message':snapshot,'origin':'snapshot','notice':'Сообщение не найдено в MAX. Показана сохранённая копия, если она доступна.'}
+            from .encoding import wire
+            actual = wire(message.model_dump(mode='python'))
+            self.db.execute("INSERT INTO sent_posts(article_id,chat_id,payload) VALUES (?,?,?) ON CONFLICT(article_id,chat_id) DO UPDATE SET payload=excluded.payload",(ident,chat_id,json.dumps(actual)))
+            self.db.commit()
+            if post and post['delete_state']=='unknown':
+                self.db.execute("UPDATE sent_posts SET delete_state='failed',error='Сообщение существует; можно повторить удаление' WHERE article_id=? AND chat_id=?",(ident,chat_id));self.db.commit()
+            return {'delivery':self.delivery_view(row),'message':actual,'origin':'max','notice':'Сообщение загружено из MAX'}
+        except (ValueError, ApiError, aiohttp.ClientError, asyncio.TimeoutError):
+            if snapshot is None:
+                raise HTTPException(502,'Для старой отправки нет сохранённой копии. Подключите MAX и повторите просмотр.')
+            return {'delivery':self.delivery_view(row),'message':snapshot,'origin':'snapshot','notice':'Не удалось прочитать сообщение из MAX. Показана сохранённая копия отправки.'}
+
+    async def delete_sent(self, ident, chat_id):
+        row = self.sent_delivery(ident,chat_id)
+        post = self.db.execute('SELECT * FROM sent_posts WHERE article_id=? AND chat_id=?',(ident,chat_id)).fetchone()
+        if post and post['delete_state']=='deleted':
+            return {'deleted':True,'already_deleted':True}
+        if post and post['delete_state'] in ('unknown','deleting'):
+            raise HTTPException(409,'Результат предыдущего удаления неизвестен. Сначала нажмите «Посмотреть сообщение» для проверки MAX.')
+        service = self.service()
+        self.db.execute("INSERT INTO sent_posts VALUES (?,?,NULL,'deleting',NULL,NULL) ON CONFLICT(article_id,chat_id) DO UPDATE SET delete_state='deleting',error=NULL",(ident,chat_id));self.db.commit()
+        try:
+            async with service.send_lock:
+                result = await asyncio.wait_for(service.client.delete_message(chat_id=chat_id,message_ids=[int(row['mid'])],for_me=False),30)
+            if result is not True:
+                raise asyncio.TimeoutError()
+        except ApiError as exc:
+            denied = exc.error in ('chat.denied','message.denied','forbidden')
+            state = 'failed' if denied else 'unknown'
+            message = 'MAX отклонил удаление. Проверьте права аккаунта.' if denied else 'MAX не подтвердил удаление. Проверьте сообщение кнопкой просмотра.'
+            self.db.execute('UPDATE sent_posts SET delete_state=?,error=? WHERE article_id=? AND chat_id=?',(state,message,ident,chat_id));self.db.commit()
+            emit(self.directory,'news_delete_failed','WARNING',exception=exc)
+            raise HTTPException(403 if denied else 502,message) from exc
+        except asyncio.CancelledError:
+            self.db.execute("UPDATE sent_posts SET delete_state='unknown',error='Удаление прервано; проверьте сообщение в MAX' WHERE article_id=? AND chat_id=?",(ident,chat_id));self.db.commit()
+            raise
+        except Exception as exc:
+            emit(self.directory,'news_delete_unconfirmed','ERROR',exception=exc)
+            self.db.execute("UPDATE sent_posts SET delete_state='unknown',error='Результат удаления неизвестен; проверьте сообщение в MAX' WHERE article_id=? AND chat_id=?",(ident,chat_id));self.db.commit()
+            raise HTTPException(502,'MAX не подтвердил удаление. Сначала проверьте сообщение кнопкой просмотра.') from exc
+        self.db.execute("UPDATE sent_posts SET delete_state='deleted',deleted_at=?,error=NULL WHERE article_id=? AND chat_id=?",(self.clock(),ident,chat_id));self.db.commit()
+        self.log('MAX подтвердил удаление сообщения из чата '+str(chat_id))
+        return {'deleted':True}
+
     def queue_items(self):
         rows = self.db.execute("""SELECT d.*,a.data,t.name,t.photos FROM deliveries d
             JOIN articles a ON a.id=d.article_id
@@ -579,8 +650,16 @@ class News:
                         self.db.commit()
                     photo = await self.request('GET', data['image'])
                 text = format_post(data, original_url(row), photo_attached=bool(photo))
+                from pymax.formatting.markdown import Formatter
+                from .encoding import wire
+                plain,elements = Formatter.format_markdown(text)
+                snapshot = {'text':plain,'elements':wire(elements),'attaches':[{'type':'PHOTO','base_url':data['image']}] if photo else []}
+                self.db.execute("INSERT INTO sent_posts(article_id,chat_id,payload) VALUES (?,?,?) ON CONFLICT(article_id,chat_id) DO UPDATE SET payload=excluded.payload",(ident,chat_id,json.dumps(snapshot)))
+                self.db.commit()
                 send_started = True
                 result = await self.send(chat_id, text, photo)
+                if isinstance(result.get('text'),str):
+                    self.db.execute('UPDATE sent_posts SET payload=? WHERE article_id=? AND chat_id=?',(json.dumps(result),ident,chat_id))
                 mid = result.get('id') or result.get('mid')
                 if not mid:
                     raise ValueError('MAX не подтвердил идентификатор сообщения')
@@ -743,7 +822,19 @@ def install(gateway=None, *, app=None, provider=None, prefix='/api/admin/news', 
     async def state():
         n = module()
         cfg = n.settings()
-        return {'queue': n.queue_items(), 'post_links': PUBLICATION_LINKS, 'publication': n.publication_diagnostics(), 'yandex_key_configured': n.yandex_key.configured(), 'scan': n.get('scan'), 'settings': n.settings().model_dump(), 'destinations': [dict(r, chat_id=str(r['chat_id'])) for r in n.db.execute('SELECT * FROM destinations')], 'articles': [dict(r, url=original_url(r), data=json.loads(r['data']), publication_note=n.publication_note(r,cfg)) for r in n.db.execute("SELECT * FROM articles WHERE status!='baseline' ORDER BY id DESC LIMIT 200")], 'deliveries': [dict(r, chat_id=str(r['chat_id'])) for r in n.db.execute('SELECT * FROM deliveries ORDER BY created DESC LIMIT 500')], 'logs': [dict(r) for r in n.db.execute('SELECT * FROM logs ORDER BY id DESC LIMIT 100')]}
+        return {'queue': n.queue_items(), 'post_links': PUBLICATION_LINKS, 'publication': n.publication_diagnostics(), 'yandex_key_configured': n.yandex_key.configured(), 'scan': n.get('scan'), 'settings': n.settings().model_dump(), 'destinations': [dict(r, chat_id=str(r['chat_id'])) for r in n.db.execute('SELECT * FROM destinations')], 'articles': [dict(r, url=original_url(r), data=json.loads(r['data']), publication_note=n.publication_note(r,cfg)) for r in n.db.execute("SELECT * FROM articles WHERE status!='baseline' ORDER BY id DESC LIMIT 200")], 'deliveries': [n.delivery_view(r) for r in n.db.execute('SELECT * FROM deliveries ORDER BY created DESC LIMIT 500')], 'logs': [dict(r) for r in n.db.execute('SELECT * FROM logs ORDER BY id DESC LIMIT 100')]}
+
+    @router.get('/sent/{ident}/{chat_id}')
+    async def view_sent(ident:int, chat_id:int):
+        async def work():
+            return await module().read_sent(ident,chat_id)
+        return await guarded(work)
+
+    @router.delete('/sent/{ident}/{chat_id}')
+    async def remove_sent(ident:int, chat_id:int):
+        async def work():
+            return await module().delete_sent(ident,chat_id)
+        return await guarded(work)
 
     @router.get('/queue')
     async def queued_posts():
@@ -762,7 +853,7 @@ def install(gateway=None, *, app=None, provider=None, prefix='/api/admin/news', 
         row = n.db.execute('SELECT * FROM articles WHERE id=?',(ident,)).fetchone()
         if row is None:
             raise HTTPException(404,'Новость не найдена')
-        return dict(row,url=original_url(row),data=json.loads(row['data']),publication_note=n.publication_note(row,n.settings()),deliveries=[dict(d,chat_id=str(d['chat_id'])) for d in n.db.execute('SELECT * FROM deliveries WHERE article_id=?',(ident,))])
+        return dict(row,url=original_url(row),data=json.loads(row['data']),publication_note=n.publication_note(row,n.settings()),deliveries=[n.delivery_view(d) for d in n.db.execute('SELECT * FROM deliveries WHERE article_id=?',(ident,))])
 
     @router.put('/yandex-key')
     async def save_yandex_key(value: YandexKey):
