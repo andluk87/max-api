@@ -965,8 +965,8 @@ def install(gateway=None, *, app=None, provider=None, prefix='/api/admin/news', 
     async def edit(ident: int, value: Edit):
         async with module().lock:
             row = module().db.execute('SELECT * FROM articles WHERE id=?', (ident,)).fetchone()
-            if not row or row['status'] != 'draft':
-                raise HTTPException(409, 'Редактировать можно только черновик')
+            if not row or row['status'] not in ('draft', 'published'):
+                raise HTTPException(409, 'Редактировать можно черновик или опубликованную новость')
             data = dict(json.loads(row['data']), ai_title=value.title, summary=value.summary)
             module().db.execute('UPDATE articles SET data=? WHERE id=?', (json.dumps(data), ident))
             module().db.commit()
@@ -991,8 +991,8 @@ def install(gateway=None, *, app=None, provider=None, prefix='/api/admin/news', 
             elif action == 'publish':
                 await n.publish(ident, recipients)
             elif action in ('regenerate', 'reject', 'refresh-tags'):
-                if row['status'] == 'published' and action != 'refresh-tags':
-                    raise ValueError('Опубликованную новость нельзя менять')
+                if row['status'] == 'published' and action == 'reject':
+                    raise ValueError('Опубликованную новость нельзя отклонить')
                 if action == 'refresh-tags':
                     raw = await n.request('GET', original_url(row))
                     soup = BeautifulSoup(raw, 'html.parser')
@@ -1014,7 +1014,7 @@ def install(gateway=None, *, app=None, provider=None, prefix='/api/admin/news', 
                     if previous.get('original_url'):
                         data['original_url'] = previous['original_url']
                     data = await n.generate(data)
-                    n.db.execute("UPDATE articles SET data=?,status='draft',error=NULL WHERE id=?", (json.dumps(data), ident))
+                    n.db.execute("UPDATE articles SET data=?,status=?,error=NULL WHERE id=?", (json.dumps(data), 'published' if row['status'] == 'published' else 'draft', ident))
                 n.db.commit()
             else:
                 raise HTTPException(404)

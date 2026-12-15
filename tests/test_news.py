@@ -309,8 +309,6 @@ def test_refresh_tags_keeps_ready_summary_without_ai(tmp_path,status):
         record = client.get('/api/news',headers=HEADERS).json()['articles'][0]
         assert record['status'] == status
         assert client.get('/api/news',headers=HEADERS).json()['deliveries'] == []
-        if status == 'published':
-            assert client.post('/api/news/article/1/regenerate',headers=HEADERS).status_code == 422
         gateway.news.generate.assert_not_awaited()
 
 
@@ -319,3 +317,34 @@ def test_keywords_and_section_do_not_become_hashtags():
     from bs4 import BeautifulSoup
     soup = BeautifulSoup('<meta name="keywords" content="Экономика, Россия"><meta property="article:section" content="Экономика"><meta property="article:tag" content="Россия"><a rel="tag">Навигация</a>', 'html.parser')
     assert extract_hashtags(soup) == []
+
+
+def test_published_news_can_edit_and_regenerate_without_resetting_delivery(tmp_path):
+    from fastapi.testclient import TestClient
+    from app.gateway import Gateway
+    from app.main import create_app
+    from test_api import KEY, HEADERS
+    gateway = Gateway(create_app,tmp_path,KEY,run_scheduler=False)
+    with TestClient(gateway) as client:
+        n=gateway.news
+        client.put('/api/news/settings',headers=HEADERS,json={'enabled':True,'automatic':True})
+        import sqlite3
+        db=sqlite3.connect(tmp_path/'news.sqlite');db.row_factory=sqlite3.Row
+        data={'title':'Оригинал','ai_title':'Старый заголовок','summary':'Старый текст','image':''}
+        db.execute("INSERT INTO articles VALUES (1,'https://example.org/a.html',?,'published',0,NULL)",(json.dumps(data),))
+        db.execute("INSERT INTO deliveries VALUES (1,123,'sent','42',0,NULL)")
+        db.commit()
+        original=dict(db.execute('SELECT * FROM deliveries').fetchone())
+        response=client.put('/api/news/article/1',headers=HEADERS,json={'title':'Новая версия','summary':'Правки редактора'})
+        assert response.status_code==200
+        record=client.get('/api/news',headers=HEADERS).json()['articles'][0]
+        assert record['status']=='published' and record['data']['summary']=='Правки редактора'
+        n.request=AsyncMock(return_value='<h1>Источник</h1><article><p>'+('Текст новости. '*30)+'</p></article>')
+        n.generate=AsyncMock(side_effect=lambda data:dict(data,ai_title='Новый ИИ заголовок',summary='Новый пересказ'))
+        assert client.post('/api/news/article/1/regenerate',headers=HEADERS).status_code==200
+        record=client.get('/api/news',headers=HEADERS).json()['articles'][0]
+        assert record['status']=='published' and record['data']['summary']=='Новый пересказ'
+        assert dict(db.execute('SELECT * FROM deliveries').fetchone())==original
+        assert client.post('/api/news/article/1/reject',headers=HEADERS).status_code==422
+
+        db.close()
