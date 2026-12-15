@@ -22,6 +22,14 @@ from .diagnostics import emit
 from .delivery import send_message
 
 
+PUBLICATION_LINKS = {
+    'max': 'https://max.ru/channel_mkchukotka',
+    'telegram': 'https://t.me/mkchukotka',
+    'vk': 'https://vk.ru/mkchukotka',
+    'feedback': 'https://max.ru/id540134012007_bot?start=9jBHQHHgwShBCw',
+}
+
+
 def ollama_failure(status, detail):
     reason = ' '.join(detail.split())[:600] if isinstance(detail, str) else ''
     hint = ''
@@ -176,9 +184,11 @@ def format_post(data, url, photo_attached=False):
     credit = '📸 Фото: ' + data['photo_author'] + '\n\n' if photo_attached and data.get('photo_author') else ''
     text = credit + '**' + data['ai_title'] + '**\n\n' + data['summary']
     text += '\n\nПодробности на сайте: [' + source + '](' + url + ')'
+    text += '\n\n**МК на Чукотке в [MAX](' + PUBLICATION_LINKS['max'] + ') | [ТГ](' + PUBLICATION_LINKS['telegram'] + ') | [ВК](' + PUBLICATION_LINKS['vk'] + ')**'
     tags = data.get('hashtags', [])
     if tags:
         text += '\n\n' + ' '.join(tags)
+    text += '\n\n[Обратная связь с редакцией](' + PUBLICATION_LINKS['feedback'] + ')'
     return text
 
 
@@ -420,6 +430,7 @@ class News:
         self.db.commit()
         self.last = time.time()
         self.put('scan', {'time': self.last, 'found': found, 'baseline': baseline, 'source': cfg.source})
+        self.put('scan_error', None)
         self.put('initialized:' + cfg.source, True)
         self.log('Первый запуск: текущие статьи отмечены без публикации' if baseline else 'Источник проверен')
 
@@ -445,7 +456,7 @@ class News:
                 self.log('Обработка статьи завершилась ошибкой: ' + str(exc))
             self.db.commit()
 
-    async def publish(self, ident, recipients=None):
+    async def publish(self, ident, recipients=None, *, deliver_now=True):
         cfg = self.settings()
         if not cfg.enabled or cfg.paused:
             raise ValueError('Публикация выключена или приостановлена')
@@ -467,7 +478,8 @@ class News:
             self.db.execute("UPDATE articles SET status='queued' WHERE id=?", (ident,))
         self.db.commit()
         # First post may leave immediately; later posts wait in durable storage.
-        await self.dispatch()
+        if deliver_now:
+            await self.dispatch()
 
     async def dispatch(self):
         cfg = self.settings()
@@ -524,7 +536,7 @@ class News:
                         self.db.execute('UPDATE articles SET data=? WHERE id=?', (json.dumps(data), ident))
                         self.db.commit()
                     photo = await self.request('GET', data['image'])
-                text = format_post(data, original_url(row), photo_attached=photo is not None)
+                text = format_post(data, original_url(row), photo_attached=bool(photo))
                 send_started = True
                 result = await self.send(chat_id, text, photo)
                 mid = result.get('id') or result.get('mid')
@@ -549,20 +561,109 @@ class News:
                 self.db.execute("UPDATE articles SET status='draft',error='Отправка не подтверждена. Проверьте историю получателей.' WHERE id=? AND status='queued'", (ident,))
             self.db.commit()
 
+    async def enqueue_automatic(self):
+        cfg = self.settings()
+        if not cfg.enabled or not cfg.automatic or cfg.paused:
+            return
+        if not self.db.execute('SELECT 1 FROM destinations WHERE enabled=1').fetchone():
+            return
+        # Published history must never consume the ready-draft batch or be sent
+        # to a newly enabled recipient. Existing queue jobs resume independently.
+        rows = self.db.execute("""SELECT a.* FROM articles a WHERE a.status='draft'
+            AND NOT EXISTS (SELECT 1 FROM deliveries d WHERE d.article_id=a.id
+                AND d.status IN ('sent','queued','sending','failed','unknown'))
+            ORDER BY a.id""").fetchall()
+        for row in rows:
+            if json.loads(row['data']).get('manual_only'):
+                continue
+            try:
+                await self.publish(row['id'], deliver_now=False)
+            except ValueError as exc:
+                message = str(exc)
+                if row['error'] != message:
+                    self.log('Автопубликация новости #' + str(row['id']) + ': ' + message)
+                self.db.execute('UPDATE articles SET error=? WHERE id=?', (message,row['id']))
+                self.db.commit()
+
+    def publication_diagnostics(self):
+        cfg = self.settings()
+        reasons = []
+        if not cfg.enabled:
+            reasons.append('Обработка новостей выключена')
+        if not cfg.automatic:
+            reasons.append('Выбран режим ручного подтверждения')
+        if cfg.paused:
+            reasons.append('Отправка приостановлена')
+        recipients = self.db.execute('SELECT count(*) FROM destinations WHERE enabled=1').fetchone()[0]
+        if not recipients:
+            reasons.append('Нет включённых каналов или групп для публикации')
+        connected = None
+        if self.service_provider is not None:
+            service = self.service_provider()
+            connected = service is not None and service.ready()
+            if not connected:
+                reasons.append('MAX не подключён — очередь ожидает входа в аккаунт')
+        worker_running = self.task is not None and not self.task.done()
+        if cfg.enabled and not worker_running:
+            reasons.append('Фоновый обработчик не запущен')
+        hour = datetime.fromtimestamp(self.clock(), ZoneInfo(cfg.timezone)).hour
+        if not cfg.start_hour <= hour < cfg.end_hour:
+            reasons.append('Сейчас вне настроенного времени публикации')
+        for period, limit, label in ((3600,cfg.hourly,'час'),(86400,cfg.daily,'сутки')):
+            count = self.db.execute("SELECT count(*) FROM deliveries WHERE created>? AND status IN ('sent','sending','unknown')", (self.clock()-period,)).fetchone()[0]
+            if count >= limit:
+                reasons.append('Достигнут лимит публикаций за ' + label)
+        manual = 0
+        for row in self.db.execute("SELECT data FROM articles WHERE status='draft'"):
+            manual += bool(json.loads(row['data']).get('manual_only'))
+        return {'reasons':reasons,'automatic':cfg.automatic,'worker_running':worker_running,
+                'connected':connected,'recipients':recipients,'manual_drafts':manual,
+                'scan_error':self.get('scan_error')}
+
+    def publication_note(self, row, cfg):
+        if row['status'] != 'draft':
+            return ''
+        data = json.loads(row['data'])
+        if data.get('manual_only'):
+            return 'Ручная копия: требуется подтверждение или отдельное разрешение автопубликации'
+        if not data.get('ai_title') or not data.get('summary'):
+            return 'Не подготовлены заголовок или пересказ'
+        existing = self.db.execute("SELECT 1 FROM deliveries WHERE article_id=? AND status IN ('failed','unknown')", (row['id'],)).fetchone()
+        if existing:
+            return 'Есть отказ или неизвестный результат отправки: проверьте историю. Автоматического повтора нет'
+        if not cfg.enabled:
+            return 'Обработка новостей выключена'
+        if not cfg.automatic:
+            return 'Ожидает ручного подтверждения: автоматическая публикация выключена'
+        if cfg.paused:
+            return 'Отправка приостановлена'
+        if not self.db.execute('SELECT 1 FROM destinations WHERE enabled=1').fetchone():
+            return 'Выберите и включите получателей для публикации'
+        if self.task is None or self.task.done():
+            return 'Фоновый обработчик не запущен'
+        return 'Готова к автоматической очереди. Обработчик проверяет её каждые 30 секунд'
+
     async def tick(self):
         async with self.lock:
             cfg = self.settings()
             if not cfg.enabled:
                 return
+            # Already prepared news must not depend on a successful new scan.
+            await self.enqueue_automatic()
             await self.dispatch()
             if self.clock() - self.last >= 15 * 60:
-                await self.scan()
-                self.last = self.clock()
+                try:
+                    await self.scan()
+                    self.last = self.clock()
+                    self.put('scan_error', None)
+                except (ValueError, aiohttp.ClientError, asyncio.TimeoutError) as exc:
+                    message = str(exc) if isinstance(exc, ValueError) else 'Не удалось загрузить источник'
+                    previous = self.get('scan_error', {}) or {}
+                    if previous.get('message') != message:
+                        self.log('Ошибка проверки источника: ' + message)
+                    self.put('scan_error', {'time':self.clock(),'message':message})
             await self.process()
-            if cfg.automatic and not cfg.paused:
-                for row in self.db.execute("SELECT id,data FROM articles WHERE status IN ('draft','published') ORDER BY id LIMIT 100").fetchall():
-                    if not json.loads(row['data']).get('manual_only'):
-                        await self.publish(row['id'])
+            await self.enqueue_automatic()
             await self.dispatch()
 
     async def run(self):
@@ -597,7 +698,8 @@ def install(gateway=None, *, app=None, provider=None, prefix='/api/admin/news', 
     @router.get('')
     async def state():
         n = module()
-        return {'yandex_key_configured': n.yandex_key.configured(), 'scan': n.get('scan'), 'settings': n.settings().model_dump(), 'destinations': [dict(r, chat_id=str(r['chat_id'])) for r in n.db.execute('SELECT * FROM destinations')], 'articles': [dict(r, url=original_url(r), data=json.loads(r['data'])) for r in n.db.execute("SELECT * FROM articles WHERE status!='baseline' ORDER BY id DESC LIMIT 200")], 'deliveries': [dict(r, chat_id=str(r['chat_id'])) for r in n.db.execute('SELECT * FROM deliveries ORDER BY created DESC LIMIT 500')], 'logs': [dict(r) for r in n.db.execute('SELECT * FROM logs ORDER BY id DESC LIMIT 100')]}
+        cfg = n.settings()
+        return {'post_links': PUBLICATION_LINKS, 'publication': n.publication_diagnostics(), 'yandex_key_configured': n.yandex_key.configured(), 'scan': n.get('scan'), 'settings': n.settings().model_dump(), 'destinations': [dict(r, chat_id=str(r['chat_id'])) for r in n.db.execute('SELECT * FROM destinations')], 'articles': [dict(r, url=original_url(r), data=json.loads(r['data']), publication_note=n.publication_note(r,cfg)) for r in n.db.execute("SELECT * FROM articles WHERE status!='baseline' ORDER BY id DESC LIMIT 200")], 'deliveries': [dict(r, chat_id=str(r['chat_id'])) for r in n.db.execute('SELECT * FROM deliveries ORDER BY created DESC LIMIT 500')], 'logs': [dict(r) for r in n.db.execute('SELECT * FROM logs ORDER BY id DESC LIMIT 100')]}
 
     @router.put('/yandex-key')
     async def save_yandex_key(value: YandexKey):
@@ -725,7 +827,13 @@ def install(gateway=None, *, app=None, provider=None, prefix='/api/admin/news', 
                 raise HTTPException(404)
             if not n.settings().enabled:
                 raise ValueError('Модуль выключен')
-            if action == 'publish':
+            if action == 'allow-auto':
+                if row['status'] != 'draft':
+                    raise ValueError('Разрешение можно изменить только у черновика')
+                data = dict(json.loads(row['data']), manual_only=False)
+                n.db.execute('UPDATE articles SET data=? WHERE id=?', (json.dumps(data),ident))
+                n.db.commit()
+            elif action == 'publish':
                 await n.publish(ident, recipients)
             elif action in ('regenerate', 'reject', 'refresh-tags'):
                 if row['status'] == 'published' and action != 'refresh-tags':

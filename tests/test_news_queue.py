@@ -33,7 +33,7 @@ def test_photo_credit_comes_before_title_and_only_with_photo():
     assert 'Подробности на сайте: [МК на Чукотке](https://example.org/news.html)' in text
     assert 'Источник:' not in text
     assert '📸' not in format_post(data,'https://example.org/news.html')
-    assert text.endswith('#Россия')
+    assert '\n\n#Россия\n\n' in text
 
 
 def test_article_photo_author_and_jsonld_fallback():

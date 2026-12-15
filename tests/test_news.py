@@ -271,10 +271,10 @@ def test_source_hashtags_and_clickable_source_in_max():
     url = 'https://www.mk-chukotka.ru/social/2026/11/01/news.html'
     data = {'ai_title':'Погода на Чукотке','summary':'В воскресенье ожидается снег.','source':'МК на Чукотке','hashtags':tags}
     text = format_post(data,url)
-    assert text.endswith('#Погода #Прогнозпогоды')
+    assert '\n\n#Погода #Прогнозпогоды\n\n' in text
     plain, entities = Formatter.format_markdown(text)
     links = [e for e in entities if e.type == 'LINK']
-    assert len(links) == 1
+    assert len(links) == 5
     assert links[0].attributes.url == url
     label = plain.encode('utf-16-le')[links[0].from_*2:(links[0].from_+links[0].length)*2].decode('utf-16-le')
     assert label == 'МК на Чукотке'
