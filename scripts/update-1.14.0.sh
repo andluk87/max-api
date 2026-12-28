@@ -16,28 +16,38 @@ done
 cid=$("${compose[@]}" ps -q max-api)
 [[ -n "$cid" && "$cid" != *$'\n'* ]] ||
   fail 'В этом Compose-проекте должен работать один контейнер max-api. Проверьте имя проекта.'
-check_version() {
+server_version() {
   "${compose[@]}" exec -T max-api python -c '
-import json, sys, urllib.request
+import json, urllib.request
 def read(path):
     with urllib.request.urlopen("http://127.0.0.1:8087/"+path, timeout=4) as r:
         return json.load(r)
-assert read("healthz")["ok"] is True
+if read("healthz")["ok"] is not True:
+    raise SystemExit("Ошибка проверки /healthz")
 spec = read("openapi.json")
-assert spec["info"]["version"] == sys.argv[1]
-if sys.argv[1] == "1.14.0":
-    assert "destination_chat_ids" in spec["components"]["schemas"]["AutoRelay"]["properties"]
-' "$1"
+version = spec["info"]["version"]
+if version == "1.14.0" and "destination_chat_ids" not in spec["components"]["schemas"]["AutoRelay"]["properties"]:
+    raise SystemExit("В API нет поддержки нескольких получателей")
+print(version)
+'
 }
-if check_version 1.14.0 2>/dev/null; then
-  echo 'MAX API v1.14.0 уже работает. Обновите страницу через Ctrl+F5.'
-  exit 0
-fi
-check_version 1.13.8 || fail 'Это обновление предназначено для сервера v1.13.8.'
+current=$(server_version) || fail 'Не удалось определить версию работающего сервера.'
+case "$current" in
+  1.14.0)
+    echo 'MAX API v1.14.0 уже работает. Обновите страницу через Ctrl+F5.'
+    exit 0 ;;
+  1.11.[12]|1.12.[0-7]|1.13.[0-8]) ;;
+  *) fail "Для v$current нет проверенного перехода на 1.14.0. Сервер не изменён." ;;
+esac
+source_version=$(<VERSION)
+# A build can be retried after the sources were updated but before the new container started.
+[[ "$source_version" == "$current" || "$source_version" == 1.14.0 ]] ||
+  fail "В папке версия $source_version, контейнер запускает $current. Проверьте каталог установки."
+echo "Обновление MAX API v$current → v1.14.0"
 services=(max-api)
 if [[ -n $("${compose[@]}" ps -q wiki) ]]; then services+=(wiki); fi
 
-backup=$(mktemp -d "$HOME/max-api-backup-1.13.8-XXXXXXXX")
+backup=$(mktemp -d "$HOME/max-api-backup-$current-XXXXXXXX")
 echo "Каталог копии (содержит закрытые данные): $backup"
 mkdir -m 700 "$backup/data"
 if [[ $(git rev-parse --show-toplevel 2>/dev/null || true) == "$(pwd -P)" ]]; then
@@ -47,14 +57,27 @@ if [[ $(git rev-parse --show-toplevel 2>/dev/null || true) == "$(pwd -P)" ]]; th
   git merge-base --is-ancestor HEAD "$release" ||
     fail 'Локальная ветка разошлась с версией 1.14.0. Исходники не изменены.'
   git merge --ff-only "$release"
-elif [[ $(<VERSION) == '1.13.8' ]]; then
-  # Apply just the release diff to ZIP installations, preserving local Compose files.
+elif [[ "$source_version" != 1.14.0 ]]; then
+  # Several commits share a VERSION. Check the entire cumulative patch before writing files.
   git clone --quiet --bare --single-branch --branch release-1.14.0 "$repo" "$backup/release.git"
-  git --git-dir="$backup/release.git" diff --binary "$release^" "$release" > "$backup/update.patch"
-  git apply --check "$backup/update.patch" || fail 'Файлы отличаются от исходной версии. Обновление не применено.'
-  git apply "$backup/update.patch"
+  history=(git --git-dir="$backup/release.git" --work-tree="$PWD" -c core.fileMode=false)
+  patch="$backup/update.patch"
+  for base in $("${history[@]}" rev-list --first-parent "$release^"); do
+    [[ $("${history[@]}" show "$base:VERSION" 2>/dev/null) == "$current" ]] || continue
+    # A patch can apply to the wrong build when only the surrounding lines match.
+    # Compare the affected files against the candidate in the private clone's index.
+    "${history[@]}" read-tree "$base"
+    mapfile -t files < <("${history[@]}" diff --name-only "$base" "$release" -- . ':!compose.yaml')
+    "${history[@]}" diff --quiet -- "${files[@]}" || continue
+    "${history[@]}" diff --binary "$base" "$release" -- "${files[@]}" > "$patch"
+    if git apply --check "$patch" 2>/dev/null; then
+      git apply "$patch"
+      break
+    fi
+  done
 fi
-[[ $(<VERSION) == '1.14.0' ]] || fail 'Проверьте версию исходников в каталоге установки.'
+[[ $(<VERSION) == 1.14.0 ]] ||
+  fail "Не найдена подходящая сборка v$current. Проверьте локальные изменения в файлах."
 echo 'Сборка образов при работающем сервере…'
 "${compose[@]}" build "${services[@]}"
 echo 'Остановка max-api и сохранение данных…'
@@ -69,7 +92,7 @@ trap - EXIT
 "${compose[@]}" up -d --no-deps --no-build "${services[@]}" ||
   fail "Проверьте контейнеры. Не запускайте старую версию с обновлённой базой. Копия: $backup/data"
 for attempt in {1..60}; do
-  if check_version 1.14.0 >/dev/null 2>&1; then
+  if live=$(server_version 2>/dev/null) && [[ "$live" == 1.14.0 ]]; then
     echo 'MAX API v1.14.0 • Проверка пройдена. Обновите страницу через Ctrl+F5.'
     echo "Копия данных: $backup/data"
     exit 0
