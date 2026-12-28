@@ -1512,10 +1512,6 @@
             "minLength": 1,
             "title": "Title"
           },
-          "destination": {
-            "type": "integer",
-            "title": "Destination"
-          },
           "source_chat_ids": {
             "items": {
               "type": "integer"
@@ -1524,6 +1520,15 @@
             "maxItems": 100,
             "minItems": 1,
             "title": "Source Chat Ids"
+          },
+          "destination_chat_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Destination Chat Ids"
           },
           "interval": {
             "type": "integer",
@@ -1564,8 +1569,8 @@
         "type": "object",
         "required": [
           "title",
-          "destination",
-          "source_chat_ids"
+          "source_chat_ids",
+          "destination_chat_ids"
         ],
         "title": "AutoRelay"
       },

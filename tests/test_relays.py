@@ -70,9 +70,29 @@ def test_photo_endpoint_and_relay_crud(tmp_path,monkeypatch):
         assert response.content==raw and response.headers['content-type']=='image/png'
         rule=c.post('/api/relays',headers=HEADERS,json=body).json()
         assert rule['destination']=='9007199254740993' and len(rule['source_chat_ids'])==2
+        assert rule['destination_chat_ids']==[rule['destination']]
         assert c.put('/api/relays/'+rule['id'],headers=HEADERS,json={**body,'title':'Updated'}).status_code==200
         assert c.get('/api/relays',headers=HEADERS).json()['relays'][0]['title']=='Updated'
         assert c.delete('/api/relays/'+rule['id'],headers=HEADERS).status_code==200
+
+
+def test_relay_recipient_list_api(tmp_path):
+    body = {'title': 'News', 'source_chat_ids': ['-10', '-20']}
+    targets = ['-30', '9007199254740993']
+    with TestClient(create_app(Service(str(tmp_path)), KEY, run_scheduler=False), headers=HEADERS) as client:
+        for invalid in [[], ['-30', '-20'], list(range(101))]:
+            response = client.post('/api/relays', json={**body, 'destination_chat_ids': invalid})
+            assert response.status_code == 422
+        conflict = {**body, 'destination': '-50', 'destination_chat_ids': targets}
+        assert client.post('/api/relays', json=conflict).status_code == 422
+        rule = client.post('/api/relays', json={**body, 'destination_chat_ids': [*targets, -30]}).json()
+        assert rule['destination_chat_ids'] == targets
+        path = '/api/relays/' + rule['id']
+        enabled = client.patch(path + '/enabled', json={'enabled': True}).json()
+        assert enabled['enabled'] and enabled['destination_chat_ids'] == targets
+        updated = client.put(path, json={**body, 'destination_chat_ids': targets + ['-40']}).json()
+        assert updated['destination_chat_ids'] == targets + ['-40']
+        assert client.get('/api/relays').json()['relays'] == [updated]
 
 
 def test_relay_failure_not_retried_and_restart(tmp_path,monkeypatch):

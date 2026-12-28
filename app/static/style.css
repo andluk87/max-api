@@ -6,7 +6,11 @@ body.locked{min-height:100vh}#loginview{min-height:100vh;display:grid;place-item
 
 .incomingphotos{display:grid;gap:14px}.incomingphotos figure{margin:0}.incomingphotos img{display:block;max-width:100%;max-height:520px;object-fit:contain;border-radius:10px;margin-bottom:8px}.incomingphotos figcaption{font-size:12px;color:var(--muted)}.incomingtext code{background:var(--soft);border-radius:4px;padding:2px 4px}.entity-code{white-space:pre-wrap}.entity-heading{font-size:1.2em}.entity-quote{border-left:3px solid var(--accent);padding-left:9px;color:var(--muted)}.entity-spoiler:not(.revealed){color:transparent;background:#536077;border-radius:3px;cursor:pointer}.incomingtext a{overflow-wrap:anywhere}
 
-.relaysource{padding:16px;border:1px solid var(--line);border-radius:12px;margin:12px 0}.incomingcard>button{margin:8px 8px 0 0}#relayform{max-width:760px}
+.relaysource{padding:16px;border:1px solid var(--line);border-radius:12px;margin:12px 0}.incomingcard>button{margin:8px 8px 0 0}#relayform{max-width:960px}
+.relaypickers fieldset{margin:0 0 16px}.relayfilters{display:flex;flex-wrap:wrap;gap:8px 16px}.relayfilters .checkline{padding:0}
+.relaypickers .checkline{cursor:pointer}.relaypickers .checkline:hover{background:var(--hover)}.relaypickers input:disabled+span{color:var(--muted);cursor:default}
+.relaypickers p{font-size:14px;margin:8px 0 0}.relaypickers .summarybox{max-height:9rem;overflow:auto}#panel-relays p{overflow-wrap:anywhere}
+@media(max-width:800px){.relaypickers{grid-template-columns:1fr}}
 
 .relayhistory{max-height:600px;overflow:auto;margin-top:14px}.relaysource>button{margin:5px 8px 8px 0}.relaysource>small{margin:10px 0;overflow-wrap:anywhere}
 .adminstats{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px 18px;font-size:14px}.adminstats dd{margin:0}#accountlabel{overflow-wrap:anywhere}#newkeybox{border:1px solid var(--accent);padding:16px;border-radius:12px;margin:20px 0}#newuserkey{font-family:monospace;overflow-wrap:anywhere}

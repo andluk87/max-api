@@ -7,9 +7,14 @@ const request=async(p,method='GET',data)=>{const r=await fetch(base+'/api/'+p,{m
 assert.equal((await request('status')).state,'disconnected');
 const dom=new JSDOM(fs.readFileSync(path.join(__dirname,'../app/static/index.html'),'utf8'),{url:base+'/#logs',runScripts:'outside-only'});
 const w=dom.window,$=id=>w.document.getElementById(id);
+w.HTMLDialogElement.prototype.close ??= function(){this.open=false;}; // jsdom 26 lacks dialog.close() during account reset
 w.Response=Response;w.FormData=FormData;w.File=File;w.URL.createObjectURL=()=>'blob:test';w.URL.revokeObjectURL=()=>{};w.confirm=()=>true;w.setInterval=()=>0;
 let live=false,historyRequests=0;
-w.fetch=(url,args)=>String(url)==='/api/source/resolve'?Promise.resolve(new Response(JSON.stringify({chat_id:'10',message_id:'42',url:'https://web.max.ru/10/AAAAAAAAACo',text:'History bold'}))):String(url).startsWith('/api/source/')?Promise.resolve(new Response(fs.readFileSync(path.join(__dirname,'fixtures/photo.png')),{headers:{'Content-Type':'image/png'}})):live && String(url)==='/api/status'?Promise.resolve(new Response(JSON.stringify({state:'connected'}))):live && String(url).startsWith('/api/history/')?Promise.resolve(new Response(JSON.stringify({messages:[{message:{id:'42',text:'History bold',elements:[{type:'STRONG',from_:8,length:4}],attaches:[{type:'PHOTO',base_url:'https://example.com/test.jpg'}]}}],next_before:null}))):String(url)==='/api/inbox/chats'?Promise.resolve(new Response(JSON.stringify({chats:[{chat_id:'20',count:1}]}))):String(url).startsWith('/api/inbox/20')?Promise.resolve(new Response(JSON.stringify({messages:[{update_id:1,message:{text:'Входящее 👋 <script>test</script>',sender:'123',time:1800000000000}}],next_before:null}))):String(url).startsWith('/api/chats')?Promise.resolve(new Response(JSON.stringify({chats:[{id:'10',type:'CHAT',display_name:'Команда'},{id:'20',type:'DIALOG',display_name:'Иван'}],complete:true}))):fetch(new URL(url,base),args);
+const channelId='-9007199254740993',chats=[
+  {id:'10',type:'CHAT',display_name:'Команда'},{id:'20',type:'DIALOG',display_name:'Иван'},
+  {id:channelId,type:'CHANNEL',display_name:'Анонсы'},{id:'30',type:'CHAT',display_name:'Проект'}
+];
+w.fetch=(url,args)=>String(url)==='/api/source/resolve'?Promise.resolve(new Response(JSON.stringify({chat_id:'10',message_id:'42',url:'https://web.max.ru/10/AAAAAAAAACo',text:'History bold'}))):String(url).startsWith('/api/source/')?Promise.resolve(new Response(fs.readFileSync(path.join(__dirname,'fixtures/photo.png')),{headers:{'Content-Type':'image/png'}})):live && String(url)==='/api/status'?Promise.resolve(new Response(JSON.stringify({state:'connected'}))):live && String(url).startsWith('/api/history/')?Promise.resolve(new Response(JSON.stringify({messages:[{message:{id:'42',text:'History bold',elements:[{type:'STRONG',from_:8,length:4}],attaches:[{type:'PHOTO',base_url:'https://example.com/test.jpg'}]}}],next_before:null}))):String(url)==='/api/inbox/chats'?Promise.resolve(new Response(JSON.stringify({chats:[{chat_id:'20',count:1}]}))):String(url).startsWith('/api/inbox/20')?Promise.resolve(new Response(JSON.stringify({messages:[{update_id:1,message:{text:'Входящее 👋 <script>test</script>',sender:'123',time:1800000000000}}],next_before:null}))):String(url).startsWith('/api/chats')?Promise.resolve(new Response(JSON.stringify({chats,complete:true}))):fetch(new URL(url,base),args);
 const fetchImpl=w.fetch;w.fetch=(url,args)=>{if(String(url).includes('include_jobs=true'))historyRequests++;return fetchImpl(url,args);};
 for(const file of ['theme.js','schedule.js','rich.js','relays.js','admin.js','news.js','app.js'])w.eval(fs.readFileSync(path.join(__dirname,'../app/static',file),'utf8')+(file==='app.js'?'\nwindow.openSaved=openSaved;window.deleteSaved=deleteSaved;':''));
 w.document.dispatchEvent(new w.Event('DOMContentLoaded'));
@@ -65,7 +70,7 @@ assert.equal($('text').value,'Входящее 👋 <script>test</script>');
 assert.equal($('cronenabled').checked,false);assert.match($('selectedcount').textContent,/0$/);
 assert.equal((await request('saved-messages')).messages.length,0);
 live=true;await click('tab-events');await click('updates');
-assert.equal($('inboxchat').options.length,3); // both chats, including a chat with no stored events
+assert.equal($('inboxchat').options.length,chats.length+1); // includes chats with no stored events
 select('inboxchat','10');await wait(()=>$('events').querySelector('strong'));
 assert.equal($('events').querySelector('strong').textContent,'bold');assert.ok($('events').querySelector('img'));
 button($('events'),'Импортировать в сообщение').click();await wait(()=>$('panel-editor').hidden===false);
@@ -79,18 +84,42 @@ assert.equal(historyRequests,0);await click('relayloadjobs');assert.equal(histor
 select('relaymode','forward');assert.equal($('relaycopyoptions').hidden,true);
 select('relaymode','copy');assert.equal($('relaycopyoptions').hidden,false);
 $('relayaddsource').checked=false;$('relayaddsource').dispatchEvent(new w.Event('change'));assert.equal($('relaylinkoptions').hidden,true);
-$('relaydestpersonal').checked=false;$('relaydestpersonal').dispatchEvent(new w.Event('change'));assert.ok(![...$('relaydestination').options].some(o=>o.value==='20'));
-$('relaydestpersonal').checked=true;$('relaydestpersonal').dispatchEvent(new w.Event('change'));assert.ok([...$('relaydestination').options].some(o=>o.value==='20'));
-$('relaydestsearch').value='Иван';$('relaydestsearch').dispatchEvent(new w.Event('input'));assert.ok(![...$('relaydestination').options].some(o=>o.value==='10'));
-$('relaydestsearch').value='';$('relaydestsearch').dispatchEvent(new w.Event('input'));
-$('relaytitle').value='Auto test';select('relaydestination','10');
+const source=k=>$('relaysources').querySelector('input[value="'+k+'"]');
+const recipient=k=>$('relaydestinations').querySelector('input[value="'+k+'"]');
+const saveRule=async()=>{
+  $('relayform').dispatchEvent(new w.Event('submit',{cancelable:true}));
+  await wait(()=>!$('relayform').querySelector('[type=submit]').disabled);
+};
+$('relaytitle').value='Auto test';
 assert.equal($('relaysources').querySelector('input[type=url]'),null);
 assert.match($('relaysources').textContent,/\[Группа\] Команда/);assert.match($('relaysources').textContent,/\[Личное\] Иван/);
-// Switch source from team to personal chat, destination remains team.
-const checks=$('relaysources').querySelectorAll('input[type=checkbox]');checks[0].checked=false;checks[0].dispatchEvent(new w.Event('change'));checks[1].checked=true;checks[1].dispatchEvent(new w.Event('change'));
+assert.ok(source('10').checked && recipient('10').disabled);
+await saveRule();assert.match($('notice').textContent,/хотя бы одного получателя/);
+$('relaydestpersonal').click();assert.equal(recipient('20'),null);
+$('relaydestpersonal').click();assert.ok(recipient('20'));
+// Switching the source to a personal chat unlocks the former source for delivery.
+source('10').click();source('20').click();recipient('10').click();
 assert.match($('relayselectednames').textContent,/Иван/);
-$('relayform').dispatchEvent(new w.Event('submit',{cancelable:true}));await wait(()=>$('notice').textContent==='Правило сохранено и выключено');
-let rule=(await request('relays')).relays[0];assert.deepEqual(rule.source_chat_ids,['20']);assert.equal(rule.enabled,false);assert.equal(rule.mode,'copy');assert.equal(rule.add_source,false);assert.equal(historyRequests,1);button($('relaylist'),'Открыть').click();assert.equal($('relayaddsource').checked,false);
+assert.ok(source('10').disabled && recipient('20').disabled);
+$('relaydestsearch').value='Анонсы';$('relaydestsearch').dispatchEvent(new w.Event('input'));
+assert.equal(recipient('10'),null);recipient(channelId).click();
+$('relaydestsearch').value='';$('relaydestsearch').dispatchEvent(new w.Event('input'));
+assert.ok(recipient('10').checked && recipient(channelId).checked);
+$('relaydestchannels').click();assert.equal(recipient(channelId),null);
+assert.match($('relaydestcount').textContent,/2$/);assert.match($('relaydestselectednames').textContent,/Команда.*Анонсы/);
+await saveRule();assert.equal($('notice').textContent,'Правило сохранено и выключено');
+const rule=(await request('relays')).relays[0];
+assert.deepEqual(rule.source_chat_ids,['20']);assert.deepEqual(rule.destination_chat_ids,['10',channelId]);
+assert.equal(rule.enabled,false);assert.equal(rule.mode,'copy');assert.equal(rule.add_source,false);assert.equal(historyRequests,1);
+assert.match($('relaylist').textContent,/Иван.*→.*Команда.*Анонсы/);
+await click('relaynew');
+assert.equal($('relayform').querySelectorAll('.chatchoices input:checked').length,0);
+button($('relaylist'),'Открыть').click();assert.equal($('relayaddsource').checked,false);
+assert.ok(source('20').checked && recipient('10').checked && recipient(channelId).checked);
+source('30').click();await saveRule();
+const updated=(await request('relays')).relays[0];
+assert.equal(updated.id,rule.id);assert.deepEqual(updated.source_chat_ids,['20','30']);
+assert.deepEqual(updated.destination_chat_ids,['10',channelId]);
 button($('relaylist'),'Включить').click();await wait(()=>button($('relaylist'),'Выключить'));
 assert.equal((await request('relays')).relays[0].enabled,true);
 button($('relaylist'),'Выключить').click();await wait(()=>button($('relaylist'),'Включить'));
@@ -102,6 +131,6 @@ const userCard=[...$('adminusers').children].find(e=>e.textContent.includes('DOM
 await wait(()=>$('notice').textContent==='Открыт аккаунт: DOM user');
 assert.equal($('panel-connect').hidden,false);assert.equal($('title').value,'');
 await request('admin/users/'+created.id,'DELETE');
-console.log('DOM integration passed: tabs, favorites, visual scheduler, Anadyr, next run, toggle, edit, legacy, delete');
+console.log('DOM integration passed: tabs, favorites, visual scheduler, Anadyr, next run, multi-recipient relays, toggle, edit, legacy, delete');
 }finally{w.close();}
 })().catch(e=>{console.error(e);process.exit(1);});
