@@ -130,8 +130,13 @@ class Gateway:
         async def rotate(uid:str):
             if uid=='admin':raise HTTPException(422,'Ключ администратора меняется в .env')
             async with self.lock(uid):
-                self.user(uid);key='maxu_'+secrets.token_urlsafe(40);self.db.execute('UPDATE users SET key_hash=? WHERE id=?',(self.digest(key),uid));self.db.commit();self.record('rotate_key',uid)
-            return {'api_key':key}
+                user = self.user(uid)
+                key = 'maxu_' + secrets.token_urlsafe(40)
+                # The audit insert must succeed before revoking the current key.
+                with self.db:
+                    self.db.execute('UPDATE users SET key_hash=? WHERE id=?', (self.digest(key), uid))
+                    self.record('rotate_key', uid)
+            return {'api_key':key, 'user':user}
         @api.patch('/api/admin/users/{uid}/enabled')
         async def enabled(uid:str,body:Enabled):
             if uid=='admin':raise HTTPException(422,'Нельзя заблокировать администратора')

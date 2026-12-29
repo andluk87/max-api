@@ -13,7 +13,17 @@ body.locked{min-height:100vh}#loginview{min-height:100vh;display:grid;place-item
 @media(max-width:800px){.relaypickers{grid-template-columns:1fr}}
 
 .relayhistory{max-height:600px;overflow:auto;margin-top:14px}.relaysource>button{margin:5px 8px 8px 0}.relaysource>small{margin:10px 0;overflow-wrap:anywhere}
-.adminstats{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px 18px;font-size:14px}.adminstats dd{margin:0}#accountlabel{overflow-wrap:anywhere}#newkeybox{border:1px solid var(--accent);padding:16px;border-radius:12px;margin:20px 0}#newuserkey{font-family:monospace;overflow-wrap:anywhere}
+.adminstats{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px 18px;font-size:14px}.adminstats dd{margin:0}#accountlabel{overflow-wrap:anywhere}
+#newkeybox{width:min(490px,calc(100vw - 28px));max-width:none;max-height:90vh;background:var(--surface);color:var(--text);border:1px solid var(--line);padding:24px;border-radius:16px;margin:auto;overflow-wrap:anywhere;box-shadow:0 12px 50px #0003}
+#newkeybox::backdrop{background:#09132788}
+#newkeybox h2{margin:0 0 12px;font-size:20px}
+#newkeybox p{margin:0 0 14px}
+#newkeybox .row{justify-content:flex-end}
+#keyblocked,#keystatus.error{color:var(--danger-text)}
+#newuserkey{font-family:monospace;overflow-wrap:anywhere;word-break:break-all;resize:none;margin-top:0}
+#keystatus:empty{display:none}
+@media(max-width:500px){#newkeybox{padding:15px}#newkeybox button{width:100%;white-space:normal}}
+
 /* Bootstrap 5.3 colour modes and palette tokens. Local assets, no CDN. */
 :root,[data-bs-theme=light]{--page:#f3f5fa;--surface:#fff;--text:#202a40;--muted:#53627a;--line:#d7dfeb;--field:#fcfdff;--soft:#eaf0f8;--hover:#e7edf7;--code:#f0f3f8;--danger-bg:#ffe5ea;--danger-text:#a52141;--accent:#6043c8;--focus:#8264e0;--link:#5536b8;--shadow:0 10px 36px #1e33500a;--bs-body-bg:var(--page);--bs-body-color:var(--text);color-scheme:light}
 [data-bs-theme=dark]{--page:#0b1120;--surface:#151e30;--text:#e8edf7;--muted:#aab7cd;--line:#334057;--field:#10192a;--soft:#233049;--hover:#293752;--code:#0c1423;--danger-bg:#492333;--danger-text:#ffc1cd;--accent:#a18af5;--focus:#b3a0fa;--link:#b6a4ff;--shadow:0 12px 40px #0002;color-scheme:dark}

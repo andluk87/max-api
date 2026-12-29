@@ -127,6 +127,7 @@ await request('relays/'+rule.id,'DELETE');
 await click('tab-admin');await wait(()=>$('adminusers').children.length>0);
 $('adminname').value='DOM user';$('admincreate').dispatchEvent(new w.Event('submit',{cancelable:true}));await wait(()=>$('newuserkey').value.startsWith('maxu_'));
 const created=(await request('admin/users')).users.find(u=>u.name==='DOM user');assert.ok(created);
+await click('hideuserkey');assert.equal($('newuserkey').value,'');
 const userCard=[...$('adminusers').children].find(e=>e.textContent.includes('DOM user'));button(userCard,'Открыть панель').click();await wait(()=>$('accountlabel').textContent.includes('DOM user'));
 await wait(()=>$('notice').textContent==='Открыт аккаунт: DOM user');
 assert.equal($('panel-connect').hidden,false);assert.equal($('title').value,'');

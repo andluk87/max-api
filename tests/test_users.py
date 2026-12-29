@@ -39,3 +39,30 @@ def test_tenant_isolation_admin_rotation_disable_delete(tmp_path):
     with TestClient(Gateway(create_app,tmp_path,KEY,run_scheduler=False)) as c:
         assert c.get('/api/status',headers=bh).status_code==200
         assert c.get('/api/status',headers=ah).status_code==401
+
+
+def test_key_rotation_keeps_working_key_if_audit_fails(tmp_path, monkeypatch):
+    gateway = Gateway(create_app, tmp_path, KEY, run_scheduler=False)
+    with TestClient(gateway) as client:
+        user = client.post('/api/admin/users', headers=HEADERS, json={'name':'Test'}).json()
+        uid = user['user']['id']
+        auth = {'Authorization': 'Bearer ' + user['api_key']}
+        path = f'/api/admin/users/{uid}/key'
+
+        def fail_audit(action, identifier):
+            raise RuntimeError('Audit unavailable')
+
+        with monkeypatch.context() as patch:
+            patch.setattr(gateway, 'record', fail_audit)
+            assert client.post(path, headers=HEADERS).status_code == 500
+        assert client.get('/api/whoami', headers=auth).status_code == 200
+        assert client.post(path, headers=auth).status_code == 403
+        client.patch(f'/api/admin/users/{uid}/enabled', headers=HEADERS, json={'enabled': False})
+        rotated = client.post(path, headers=HEADERS)
+        assert not rotated.json()['user']['enabled']
+        assert rotated.headers['Cache-Control'] == 'no-store'
+        new_auth = {'Authorization': 'Bearer ' + rotated.json()['api_key']}
+        assert client.get('/api/whoami', headers=new_auth).status_code == 401
+        client.patch(f'/api/admin/users/{uid}/enabled', headers=HEADERS, json={'enabled': True})
+        assert client.get('/api/whoami', headers=auth).status_code == 401
+        assert client.get('/api/whoami', headers=new_auth).json()['user']['id'] == uid

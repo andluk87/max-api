@@ -28,6 +28,7 @@ function showTab(name,historyMode='push') {
     const url=new URL(location.href);url.hash=fragment;
     history[historyMode==='replace'?'replaceState':'pushState'](null,'',url);
   }
+  if(activeTab==='admin' && name!=='admin')AdminUI.hideKey();
   activeTab=name;
   document.querySelectorAll('[data-tab]').forEach(button=>{
     const selected=button.dataset.tab===name;
@@ -98,7 +99,10 @@ function action(id, fn, event='click') {
 action('loginform', async () => {
   $('loginerror').textContent='';
   try {
-  clearInterval(timer); key = $('key').value; $('key').value = '';
+  clearInterval(timer);
+  key = $('key').value.trim().replace(/^(?:Bearer\s+|API_KEY\s*=\s*)/i,'');
+  $('key').value = '';
+  if(!key)throw Error('Введите ключ доступа');
   const identity=await (await api('whoami')).json();
   isAdministrator=identity.role==='admin';$('tab-admin').hidden=!isAdministrator;applyModuleAccess(identity);
   $('accountlabel').textContent=(isAdministrator?'Администратор · ':'Пользователь · ')+identity.user.name;
