@@ -8,8 +8,8 @@ import pytest
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = ROOT / 'scripts/update-1.14.1.sh'
-RELEASE = 'fcd4e61c29cd2fc9cf9a1f3acea97b243ee1499f'
+SCRIPT = ROOT / 'scripts/update-1.14.2.sh'
+RELEASE = 'de5bd2e02121f2b724571d464de385e5ee29ba16'
 pytestmark = pytest.mark.skipif(not shutil.which('bash') or not shutil.which('git'), reason='Requires Bash and Git')
 
 
@@ -48,7 +48,7 @@ esac
     return project, run
 
 
-@pytest.mark.parametrize('version', ['1.14.1', '1.15.0', 'unknown', '1.11.0', '1.12.3'])
+@pytest.mark.parametrize('version', ['1.14.2', '1.15.0', 'unknown', '1.11.0', '1.12.3'])
 def test_stop_before_build_for_current_unsupported_or_mismatched_version(install, version):
     project, run = install
     (project / 'app').mkdir()
@@ -56,12 +56,12 @@ def test_stop_before_build_for_current_unsupported_or_mismatched_version(install
         (project / name).touch()
     (project / 'VERSION').write_text('1.13.8\n')
     result = run(version)
-    assert (result.returncode == 0) == (version == '1.14.1')
+    assert (result.returncode == 0) == (version == '1.14.2')
     assert not (project.parent / 'actions').exists()
     assert not list(project.parent.glob('max-api-backup-*'))
 
 
-@pytest.mark.parametrize('base', ['9668ccd', 'b4e3454', '1d1978b', '0145a01', '01a85ed', '1716304', '3e5850f'])
+@pytest.mark.parametrize('base', ['9668ccd', 'b4e3454', '1d1978b', '0145a01', '01a85ed', '1716304', '3e5850f', 'fcd4e61', 'ce1e146'])
 def test_archive_upgrade_matches_exact_release(install, base):
     # b4e3454 and 1d1978b both identify as 1.12.0 but differ outside the patch context.
     project, run = install
@@ -69,7 +69,7 @@ def test_archive_upgrade_matches_exact_release(install, base):
         pytest.skip('Old build unavailable in this archive or shallow checkout')
     mirror = project.parent / 'mirror.git'
     subprocess.run(['git', 'clone', '-q', '--bare', '--no-hardlinks', str(ROOT), str(mirror)], check=True)
-    subprocess.run(['git', 'branch', '-f', 'release-1.14.1', RELEASE], cwd=mirror, check=True)
+    subprocess.run(['git', 'branch', '-f', 'release-1.14.2', RELEASE], cwd=mirror, check=True)
     subprocess.run(['git', 'config', '--global', f'url.{mirror.as_uri()}.insteadOf',
                     'https://github.com/andluk87/max-api.git'], check=True)
     subprocess.run(['git', f'--git-dir={mirror}', f'--work-tree={project}', 'checkout', base, '--', '.'],
