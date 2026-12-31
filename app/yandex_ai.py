@@ -2,12 +2,42 @@
 import asyncio
 import json
 import os
+import re
 import tempfile
 from pathlib import Path
 
 import aiohttp
 
 ENDPOINT = 'https://ai.api.cloud.yandex.net/foundationModels/v1/completion'
+
+
+def clean_key(key):
+    key = re.sub(r'^(?:Authorization:\s*)?Api-Key\s+', '', key.strip(), flags=re.I)
+    if not 1 <= len(key) <= 1024 or not key.isascii() or not key.isprintable() or ' ' in key:
+        raise ValueError('Вставьте секретное значение API-ключа Яндекса без пробелов.')
+    if key.startswith(('maxu_', 't1.')):
+        raise ValueError('Здесь нужен API-ключ сервисного аккаунта Yandex Cloud.')
+    return key
+
+
+def model_location(folder_id, model):
+    folder_id, model = folder_id.strip(), model.strip()
+    # Users often copy the whole folder URL or the model URI from the console.
+    link = re.fullmatch(r'https://console\.yandex\.cloud/folders/([\w-]+)(?:[/?#].*)?', folder_id)
+    if link:
+        folder_id = link[1]
+    uri = re.fullmatch(r'gpt://([\w-]+)/(.+)', model)
+    if uri:
+        if folder_id and folder_id != uri[1]:
+            raise ValueError('В адресе модели указан другой каталог. Проверьте Folder ID.')
+        folder_id, model = uri.groups()
+    if not re.fullmatch(r'[a-zA-Z0-9_-]{1,100}', folder_id):
+        raise ValueError('Скопируйте Folder ID под названием каталога в консоли Yandex Cloud.')
+    if not re.fullmatch(r'[a-zA-Z0-9_-][a-zA-Z0-9._/-]{0,119}', model):
+        raise ValueError('Укажите модель Яндекса или полный URI вида gpt://FolderID/модель.')
+    if any(field.startswith(('AQVN', 'AQVZ', 'maxu_')) for field in (folder_id, model)):
+        raise ValueError('Похоже, в поле каталога или модели попал секрет. Вставьте его в поле API-ключа.')
+    return folder_id, model
 
 
 class KeyStore:
@@ -18,9 +48,7 @@ class KeyStore:
         return self.path.is_file() and self.path.stat().st_size > 0
 
     def save(self, key):
-        key = key.strip()
-        if not 1 <= len(key) <= 1024 or any(ch.isspace() for ch in key):
-            raise ValueError('Укажите API-ключ Яндекс без пробелов, не ID ключа')
+        key = clean_key(key)
         fd, temporary = tempfile.mkstemp(prefix='.news-key-', dir=self.path.parent)
         try:
             with os.fdopen(fd, 'w') as file:
@@ -73,9 +101,10 @@ async def complete(key, folder_id, model, prompt, schema, max_tokens):
     }
     headers = {'Authorization': 'Api-Key ' + key, 'Content-Type': 'application/json',
                'x-folder-id': folder_id, 'x-data-logging-enabled': 'false'}
-    errors = {400:'Проверьте Folder ID, модель и параметры запроса.',
-              401:'API-ключ недействителен или истёк.',
-              403:'Проверьте права сервисного аккаунта, каталог и биллинг Yandex Cloud.',
+    errors = {400:'Проверьте Folder ID и название модели в AI Studio.',
+              401:'Вставьте секретное значение API-ключа вместо его ID. Проверьте срок действия ключа.',
+              402:'Проверьте баланс и привязку платёжного аккаунта к облаку.',
+              403:'Проверьте роль ai.languageModels.user в выбранном каталоге, область ключа yc.ai.languageModels.execute и активность платёжного аккаунта.',
               404:'Модель не найдена или недоступна в указанном каталоге.',
               429:'Превышена квота или частота запросов. Повторите позже.'}
     try:

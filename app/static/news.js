@@ -12,25 +12,136 @@ window.NewsUI=(()=>{
  function empty(title,text){const box=node('div',undefined,'news-empty');box.append(node('h3',title),node('p',text));return box;}
  function badge(status){return node('span',labels[status]||status,'news-badge news-status-'+status);}
  function showView(name){view=name;for(const v of ['feed','queue','archive','destinations','settings','history'])$('news-view-'+v).hidden=v!==name;document.querySelectorAll('[data-news-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.newsView===name)));}
+ function formValues(){
+  const settings={};
+  for(const key of Object.keys(fields)){
+   const i=$('news-field-'+key);
+   settings[key]=i.type==='checkbox'?i.checked:key==='automatic'?i.value==='true':i.type==='number'||key==='interval'?Number(i.value):key==='excluded'?i.value.split(',').map(v=>v.trim()).filter(Boolean):i.value;
+  }
+  return settings;
+ }
+ function markDirty(changed){
+  dirty=changed;
+  $('news-unsaved').textContent=changed?'Есть несохранённые изменения':'Настройки сохранены';
+ }
+ function connectionNotice(result,text,error=false){
+  result.textContent=text;
+  result.classList.toggle('news-error',error);
+  result.hidden=!text;
+  if(text&&result.isConnected)result.scrollIntoView({block:'nearest',behavior:'instant'});
+ }
+ function setupCloud(box){
+  const cloud=node('div',undefined,'news-cloud-settings');
+  cloud.dataset.newsProvider='yandex';
+  const folder=$('news-field-yandex_folder_id'),model=$('news-field-yandex_model');
+  const provider=$('news-field-provider'),submit=$('news-settings').querySelector('[type=submit]');
+  folder.placeholder='ID или ссылка на каталог в консоли';
+  for(const input of [folder,model]){input.autocomplete='off';input.spellcheck=false;input.autocapitalize='none';}
+  const models=node('datalist');models.id='news-yandex-models';
+  for(const name of ['yandexgpt/latest','aliceai-llm','yandexgpt-5.1','yandexgpt-5-pro']){
+   const option=node('option');option.value=name;models.append(option);
+  }
+  model.setAttribute('list',models.id);
+  const guide=node('details'),steps=node('ol');
+  function link(text,url){
+   const a=node('a',text);a.href=url;a.target='_blank';a.rel='noopener noreferrer';return a;
+  }
+  function step(...content){const item=node('li');item.append(...content);steps.append(item);}
+  step('В ',link('консоли Яндекса','https://console.yandex.cloud/'),' откройте каталог с активным ',link('платёжным аккаунтом','https://center.yandex.cloud/billing/accounts'),'. Скопируйте Folder ID под именем каталога.');
+  step('В этом каталоге создайте ',link('сервисный аккаунт','https://console.yandex.cloud/link/iam'),' с ролью ',node('code','ai.languageModels.user'),'.');
+  step('Откройте аккаунт и выберите «Создать новый ключ» → ',link('«Создать API-ключ»','https://yandex.cloud/ru/docs/iam/operations/authentication/manage-api-keys#create-api-key'),'. Для области действия выберите ',node('code','yc.ai.languageModels.execute'),'. Сразу скопируйте секретное значение. ID ключа для входа не подходит.');
+  guide.append(node('summary','Где взять Folder ID и API-ключ?'),steps);
+  const label=node('label','API-ключ сервисного аккаунта'),secret=node('input');
+  secret.type='password';secret.id='news-yandex-secret';secret.autocomplete='new-password';secret.maxLength=1024;
+  label.append(secret);
+  const keyStatus=node('small'),result=node('div',undefined,'news-feedback');
+  result.id='news-yandex-result';result.setAttribute('role','status');result.hidden=true;
+  const actions=node('div',undefined,'row');
+  const connect=action('Проверить и подключить',()=>connectAI(true),true);
+  connect.id='news-yandex-connect';
+  const save=action('Сохранить без проверки',()=>connectAI(false));
+  const remove=action('Удалить ключ',async()=>{
+   if(!confirm('Удалить сохранённый ключ Яндекса? Облачный пересказ без него остановится.'))return;
+   await withLock(async()=>{
+    await request('/yandex-key','DELETE');
+    if(!cloud.isConnected)return;
+    secret.value='';state.yandex_key_configured=false;
+    keyInfo();syncDirty();connectionNotice(result,'Ключ удалён.');
+   });
+  });
+  function keyInfo(){
+   remove.hidden=!state.yandex_key_configured;
+   secret.placeholder=state.yandex_key_configured?'Оставьте пустым, чтобы использовать сохранённый ключ':'Секретное значение ключа';
+   keyStatus.textContent=state.yandex_key_configured?'Ключ сохранён. Для замены вставьте новый.':'Вставляйте ключ через HTTPS или SSH-туннель.';
+  }
+  function syncDirty(){
+   const current=formValues();
+   markDirty(!!secret.value||Object.keys(fields).some(k=>JSON.stringify(current[k])!==JSON.stringify(state.settings[k])));
+  }
+  async function withLock(fn){
+   const controls=[provider,folder,model,secret,connect,save,remove,submit,$('news-yandex-setup')];
+   if(submit.disabled)return;
+   controls.forEach(i=>i.disabled=true);
+   try{await fn();}
+   catch(e){if(cloud.isConnected)connectionNotice(result,e.message,true);}
+   finally{if(cloud.isConnected)controls.forEach(i=>i.disabled=false);}
+  }
+  async function connectAI(check){
+   if(!folder.value.trim()&&!model.value.trim().startsWith('gpt://')){folder.focus();return connectionNotice(result,'Укажите Folder ID или ссылку на каталог Яндекса.',true);}
+   if(!secret.value.trim()&&!state.yandex_key_configured){secret.focus();return connectionNotice(result,'Вставьте секретное значение API-ключа.',true);}
+   if(!check&&!confirm('Сохранить и использовать Яндекс без проверки? Новые пересказы будут платными.'))return;
+   const body={folder_id:folder.value.trim(),model:model.value.trim()};
+   if(secret.value.trim())body.key=secret.value.trim();
+   if(!check)body.check=false;
+   await withLock(async()=>{
+    connectionNotice(result,check?'Проверяем доступ к модели…':'Сохраняем подключение…');
+    const data=await(await request('/yandex-connect','POST',body)).json();
+    if(!cloud.isConnected)return;
+    folder.value=data.folder_id||body.folder_id;model.value=data.models[0];
+    secret.value='';state.yandex_key_configured=true;
+    Object.assign(state.settings,{provider:'yandex',yandex_folder_id:folder.value,yandex_model:model.value});
+    keyInfo();syncDirty();
+    const next=dirty?' Сохраните остальные изменения отдельно.':state.settings.enabled?' Для пробы нажмите «Загрузить последнюю в черновик».':' Для пересказа включите модуль и сохраните настройки.';
+    connectionNotice(result,data.message+next);
+   });
+  }
+  for(const field of [secret,provider,folder,model])field.addEventListener('input',()=>{
+   markDirty(true);connectionNotice(result,'');
+  });
+  keyInfo();
+  actions.append(connect,save,remove);
+  cloud.append(models,guide,label,keyStatus,node('p','Проверка — один платный запрос без статьи. После подключения Яндекс будет получать тексты для пересказа и брать плату по тарифу. Режим публикации сохранится.','news-hint'),actions,result);
+  box.append(cloud);
+ }
+ function openYandex(){
+  const provider=$('news-field-provider');
+  if(!provider||provider.disabled)return;
+  showView('settings');
+  if(provider.value!=='yandex'){
+   provider.value='yandex';
+   if(!state.yandex_key_configured&&!$('news-field-yandex_folder_id').value)$('news-field-yandex_model').value='yandexgpt/latest';
+   provider.dispatchEvent(new Event('input'));
+   updateAIFields();
+  }
+  provider.closest('.news-setting-group').scrollIntoView({block:'start',behavior:'instant'});
+  $('news-field-yandex_folder_id').focus({preventScroll:true});
+ }
  function makeSettings(){
-  if(dirty)return;
+  if(dirty||$('news-yandex-connect')?.disabled)return;
   $('news-fields').replaceChildren();
   for(const [title,keys,fold] of groups){const box=node(fold?'details':'div',undefined,'news-setting-group');box.append(node(fold?'summary':'h3',title));const grid=node('div',undefined,'news-setting-grid');
    for(const key of keys){const val=state.settings[key]??({provider:'ollama',yandex_folder_id:'',yandex_model:'aliceai-llm'}[key]??''),label=node('label',fields[key]);let input;
     if(key==='interval'||key==='automatic'||key==='provider'){input=node('select');const options=key==='provider'?[['ollama','Локально — Ollama'],['yandex','Облако — Алиса AI / YandexGPT']]:key==='interval'?[[15,'15 минут']]:[['false','Сначала проверять вручную'],['true','Публиковать автоматически']];options.forEach(([value,text])=>{const option=node('option',text);option.value=value;input.append(option);});input.value=String(val);}
     else{input=node('input');input.type=typeof val==='boolean'?'checkbox':typeof val==='number'?'number':key==='source'||key==='ollama'?'url':'text';if(input.type==='checkbox'){input.checked=val;label.className='checkline news-switch';}else input.value=Array.isArray(val)?val.join(', '):val;}
-    if(['ollama','model'].includes(key))label.dataset.newsProvider='ollama';if(['yandex_folder_id','yandex_model'].includes(key))label.dataset.newsProvider='yandex';if(key==='provider')input.onchange=updateAIFields;input.id='news-field-'+key;input.oninput=()=>{dirty=true;$('news-unsaved').textContent='Есть несохранённые изменения';};if(input.type==='checkbox')label.prepend(input);else label.append(input);grid.append(label);
+    if(['ollama','model'].includes(key))label.dataset.newsProvider='ollama';if(['yandex_folder_id','yandex_model'].includes(key))label.dataset.newsProvider='yandex';if(key==='provider')input.onchange=updateAIFields;input.id='news-field-'+key;input.oninput=()=>markDirty(true);if(input.type==='checkbox')label.prepend(input);else label.append(input);grid.append(label);
    }box.append(grid);if(keys.includes('provider')){
-    const cloud=node('div',undefined,'news-cloud-settings');cloud.dataset.newsProvider='yandex';
-    cloud.append(node('p','Тексты статей передаются в Yandex Cloud. Генерация и проверка подключения оплачиваются по тарифу Яндекса; при исправлении ответа возможен второй запрос.','news-hint'));
-    const help=node('a','Как получить API-ключ Яндекса');help.href='https://aistudio.yandex.ru/ru/docs/ai-studio/operations/get-api-key';help.target='_blank';help.rel='noopener';cloud.append(help);
-    const label=node('label','API-ключ сервисного аккаунта'),secret=node('input');secret.type='password';secret.autocomplete='new-password';secret.maxLength=1024;secret.placeholder='Введите ключ для сохранения или замены';label.append(secret);cloud.append(label);
-    const keyStatus=node('small',state.yandex_key_configured?'Ключ сохранён на сервере. Его значение не возвращается в панель.':'Ключ ещё не задан.');cloud.append(keyStatus);
-    const keyActions=node('div',undefined,'row');keyActions.append(action('Сохранить ключ',async()=>{if(!secret.value.trim())throw Error('Введите API-ключ');await request('/yandex-key','PUT',{key:secret.value.trim()});secret.value='';state.yandex_key_configured=true;keyStatus.textContent='Ключ сохранён на сервере';feedback('API-ключ сохранён. Теперь сохраните настройки ИИ.');}),action('Удалить ключ',async()=>{await request('/yandex-key','DELETE');secret.value='';state.yandex_key_configured=false;keyStatus.textContent='Ключ удалён';feedback('API-ключ удалён');}));cloud.append(keyActions,node('small','Модель по умолчанию: aliceai-llm (Алиса AI). Также доступны yandexgpt-5.1 и yandexgpt-5-pro при наличии доступа.'));box.append(cloud);
-    box.append(action('Проверить ИИ',async()=>{if(dirty)throw Error('Сначала сохраните настройки');feedback('Проверяем выбранный сервис ИИ…');const r=await(await request('/ai')).json();feedback(r.message||'Доступные модели: '+(r.models.join(', ')||'модели не загружены'));}));
+    const check=action('Проверить ИИ',async()=>{if(dirty)throw Error('Сначала сохраните настройки');feedback('Проверяем выбранный сервис ИИ…');const r=await(await request('/ai')).json();feedback(r.message||'Доступные модели: '+(r.models.join(', ')||'модели не загружены'));});
+    check.dataset.newsProvider='ollama';box.append(check);
    }$('news-fields').append(box);
+   if(keys.includes('provider'))setupCloud(box);
   }
   updateAIFields();
+  $('news-yandex-setup').disabled=false;
  }
  function updateAIFields(){const provider=$('news-field-provider')?.value||'ollama';document.querySelectorAll('[data-news-provider]').forEach(el=>el.hidden=el.dataset.newsProvider!==provider);}
  function renderPublicationStatus(){const box=$('news-publication-status');box.replaceChildren();const info=state.publication;box.hidden=!info;if(!info)return;box.append(node('strong',info.automatic?'Автопубликация включена':'Автопубликация выключена'));if(info.reasons.length){const list=node('ul');for(const reason of info.reasons)list.append(node('li',reason));box.append(list);}else box.append(node('p','Готовые новости автоматически поступают в очередь. Интервал в каждом чате — не менее 15 минут.'));if(info.manual_drafts)box.append(node('small','Черновиков с ручным подтверждением: '+info.manual_drafts+'. Их отправка требует подтверждения или отдельного разрешения.'));if(info.scan_error)box.append(node('p','Проверка источника: '+info.scan_error.message+'. Ошибка источника не блокирует уже подготовленную очередь.','news-inline-error'));}
@@ -79,11 +190,29 @@ window.NewsUI=(()=>{
  function renderHistory(){const status={queued:'В очереди · интервал 15 мин',cancelled:'Отменено',sent:'Отправлено',failed:'Отказ MAX',unknown:'Не подтверждено',sending:'Отправляется'};const table=node('table',undefined,'news-table'),head=node('tr');['Новость','Получатель','Результат','Время','Действия'].forEach(t=>head.append(node('th',t)));const thead=node('thead');thead.append(head);table.append(thead);const body=node('tbody');for(const d of state.deliveries){const row=node('tr'),result=node('td');result.append(node('strong',d.delete_state==='deleted'?'Удалено из MAX':d.delete_state==='deleting'?'Удаление выполняется':d.delete_state==='unknown'?'Удаление не подтверждено':status[d.status]||d.status));if(d.delete_error)result.append(node('small',d.delete_error));if(d.error)result.append(node('small',d.error));if(d.mid)result.append(node('small','ID сообщения: '+d.mid));row.append(node('td','#'+d.article_id),node('td',state.destinations.find(x=>x.chat_id===d.chat_id)?.name||d.chat_id),result,node('td',new Date(d.created*1000).toLocaleString()));const controls=node('td');if(d.status==='sent'&&d.mid){controls.append(action('Посмотреть сообщение',async()=>{await openSentPreview(d);}));if(!['deleted','unknown','deleting'].includes(d.delete_state))controls.append(action('Удалить из чата',async()=>{const name=state.destinations.find(x=>x.chat_id===d.chat_id)?.name||d.chat_id;if(!confirm('Удалить сообщение '+d.mid+' из «'+name+'» у всех участников? История отправки сохранится.'))return;await request('/sent/'+d.article_id+'/'+d.chat_id,'DELETE').catch(async error=>{await load();throw error;});closeSentPreview();await load();feedback('MAX подтвердил удаление сообщения из чата');}));}row.append(controls);body.append(row);}table.append(body);$('news-deliveries').replaceChildren(state.deliveries.length?table:empty('Отправок ещё нет','Результаты публикаций появятся здесь.'));$('news-logs').replaceChildren(...state.logs.map(l=>{const item=node('div',undefined,'news-log');item.append(node('small',new Date(l.created*1000).toLocaleString()),node('span',l.message));return item;}));if(!state.logs.length)$('news-logs').append(node('p','Журнал пока пуст.'));}
  function renderArchive(){const root=$('news-archive-results');root.replaceChildren();if(!archiveItems.length){root.append(empty('Статей за эту дату не найдено','Выберите другую дату и повторите поиск.'));return;}for(const item of archiveItems){const card=node('article',undefined,'news-archive-item'),info=node('div');info.append(node('strong',item.title));const status=item.status==='not_loaded'?'Ещё не загружалась':item.status==='baseline'?'Отмечена как архив':labels[item.status]||item.status;info.append(node('small',status+' · '+item.day));const link=node('a','Открыть источник');link.href=item.url;link.target='_blank';link.rel='noopener';info.append(link);card.append(info,action('Новый черновик и пересказ',async()=>{if(!state.settings.enabled)throw Error('Сначала включите обработку в настройках парсера');feedback('Создаём отдельный черновик и готовим пересказ…');const result=await(await request('/archive/import','POST',{day:item.day,url:item.url})).json();$('news-filter').value='all';selected=result.id;await load();showView('feed');feedback('Создан новый ручной черновик. Можно редактировать и публиковать, в том числе в прежний канал.');}));root.append(card);}}
  async function load(){state=await(await request('','GET')).json();if(queuePreviewTarget&&queuePreviewTarget.article_id===selected){const a=await(await request('/article/'+selected,'GET')).json();state.articles=state.articles.filter(old=>old.id!==a.id);state.articles.unshift(a);state.deliveries=state.deliveries.filter(d=>d.article_id!==a.id).concat(a.deliveries||[]);}makeSettings();if(!$('news-archive-date').value)$('news-archive-date').value=new Intl.DateTimeFormat('en-CA',{timeZone:state.settings.timezone||'Asia/Anadyr',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());renderStats();renderPublicationStatus();renderDestinations();renderArticles();renderQueue();renderHistory();showView(view);}
- function init(args){env=args;document.querySelectorAll('[data-news-view]').forEach(b=>b.onclick=()=>showView(b.dataset.newsView));$('news-search').oninput=renderArticles;$('news-filter').onchange=renderArticles;$('news-destination-search').oninput=renderDestinations;
+ function init(args){env=args;$('news-yandex-setup').onclick=openYandex;document.querySelectorAll('[data-news-view]').forEach(b=>b.onclick=()=>showView(b.dataset.newsView));$('news-search').oninput=renderArticles;$('news-filter').onchange=renderArticles;$('news-destination-search').oninput=renderDestinations;
   function bind(id,fn){const b=$(id);b.onclick=async()=>{b.disabled=true;b.setAttribute('aria-busy','true');try{await fn();}catch(e){feedback(e.message,true);}finally{b.disabled=id==='news-queue-clear'?!(state?.queue||state?.deliveries||[]).some(d=>d.status==='queued'):['news-check','news-import-latest'].includes(id)?!state?.settings.enabled:false;b.removeAttribute('aria-busy');}};}
   bind('news-queue-refresh',async()=>{await load();feedback('Очередь обновлена');});bind('news-queue-clear',async()=>{if(!confirm('Отменить все ожидающие отправки? Посты останутся в черновиках, история сохранится. Новые новости могут поступать дальше.'))return;const result=await(await request('/queue/clear','POST',{})).json();await load();feedback('Очередь очищена. Отменено отправок: '+result.cancelled);});bind('news-archive-search',async()=>{const day=$('news-archive-date').value;if(!day)throw Error('Выберите дату');archiveItems=[];$('news-archive-results').replaceChildren();$('news-archive-status').textContent='Загружаем статьи за выбранную дату…';const result=await(await request('/archive?day='+encodeURIComponent(day),'GET')).json();archiveItems=result.articles;$('news-archive-status').textContent='Дата: '+result.day+' · Найдено статей: '+archiveItems.length;renderArchive();});bind('news-import-latest',async()=>{feedback('Загружаем последнюю статью и готовим черновик…');const result=await(await request('/import-latest')).json();$('news-filter').value='all';selected=result.id;await load();showView('feed');feedback('Создан отдельный черновик последней статьи. Публикация — только вручную, даже если оригинал уже отправлялся.');});bind('news-refresh',async()=>{await load();feedback('Данные обновлены');});bind('news-check',async()=>{feedback('Проверяем источник и готовим пересказы…');await request('/check');await load();feedback(state.scan?.baseline?'Первый запуск завершён: текущие статьи отмечены как архив. Для проверки нажмите «Загрузить последнюю в черновик».':'Проверка завершена. Новых статей: '+(state.scan?.found??0)+'.');});bind('news-connection',async()=>{feedback('Загружаем каналы и группы…');await request('/connection');await load();feedback('Список получателей обновлён');});
-  $('news-settings').onsubmit=async e=>{e.preventDefault();const b=e.currentTarget.querySelector('button[type=submit]');b.disabled=true;try{const settings={};for(const key of Object.keys(fields)){const i=$('news-field-'+key);settings[key]=i.type==='checkbox'?i.checked:key==='automatic'?i.value==='true':i.type==='number'||key==='interval'?Number(i.value):key==='excluded'?i.value.split(',').map(v=>v.trim()).filter(Boolean):i.value;}await request('/settings','PUT',settings);dirty=false;$('news-unsaved').textContent='Настройки сохранены';await load();feedback('Настройки сохранены');}catch(e){feedback(e.message,true);}finally{b.disabled=false;}};
+  $('news-settings').onsubmit=async e=>{
+   e.preventDefault();
+   const b=e.currentTarget.querySelector('button[type=submit]');
+   if(b.disabled||!$('news-yandex-secret'))return;
+   const settings=formValues(),secret=$('news-yandex-secret');
+   if(secret.value||settings.provider==='yandex'&&(!state.yandex_key_configured||['provider','yandex_folder_id','yandex_model'].some(k=>settings[k]!==state.settings[k]))){
+    const text='Сначала нажмите «Проверить и подключить» или «Сохранить без проверки» в настройках Яндекса.';
+    if(settings.provider==='yandex')connectionNotice($('news-yandex-result'),text,true);
+    else{feedback('Остался введённый ключ Яндекса. Вернитесь к настройкам Яндекса и сохраните или очистите его.',true);$('news-feedback').scrollIntoView({block:'nearest'});}
+    return;
+   }
+   if(settings.provider==='ollama'){
+    settings.yandex_folder_id=state.settings.yandex_folder_id;
+    settings.yandex_model=state.settings.yandex_model;
+   }
+   b.disabled=true;
+   try{await request('/settings','PUT',settings);markDirty(false);await load();feedback('Настройки сохранены');}
+   catch(e){feedback(e.message,true);}finally{b.disabled=false;}
+  };
  }
- function reset(){closeSentPreview();state=null;selected=null;dirty=false;view='feed';archiveItems=[];queuePreviewTarget=null;edits.clear();feedback('');for(const id of ['news-articles','news-detail','news-destinations','news-fields','news-stats','news-deliveries','news-logs','news-scan-status','news-state','news-archive-results','news-archive-status','news-publication-status','news-queue-items','news-queue-count'])$(id).replaceChildren();$('news-unsaved').textContent='Настройки сохранены';$('news-search').value='';$('news-destination-search').value='';$('news-filter').value='draft';$('news-archive-date').value='';}
+ function reset(){closeSentPreview();$('news-settings').querySelector('[type=submit]').disabled=false;$('news-yandex-setup').disabled=true;state=null;selected=null;dirty=false;view='feed';archiveItems=[];queuePreviewTarget=null;edits.clear();feedback('');for(const id of ['news-articles','news-detail','news-destinations','news-fields','news-stats','news-deliveries','news-logs','news-scan-status','news-state','news-archive-results','news-archive-status','news-publication-status','news-queue-items','news-queue-count'])$(id).replaceChildren();$('news-unsaved').textContent='Настройки сохранены';$('news-search').value='';$('news-destination-search').value='';$('news-filter').value='draft';$('news-archive-date').value='';}
  return {init,load,reset};
 })();

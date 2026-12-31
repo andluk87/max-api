@@ -16,7 +16,7 @@ from bs4 import BeautifulSoup
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field, field_validator, SecretStr
 from typing import Literal
-from .yandex_ai import KeyStore, complete as yandex_complete
+from .yandex_ai import KeyStore, clean_key, model_location, complete as yandex_complete
 from pymax.exceptions import ApiError
 from .diagnostics import emit
 from .delivery import send_message
@@ -122,6 +122,25 @@ class Destination(BaseModel):
 
 class YandexKey(BaseModel):
     key: SecretStr
+
+
+class YandexConnection(BaseModel):
+    folder_id: str = ''
+    model: str = 'aliceai-llm'
+    key: SecretStr | None = None
+    check: bool = True
+
+
+async def check_yandex(key, folder_id, model):
+    result = await yandex_complete(key, folder_id, model,
+        'Проверка API. Верни JSON с единственным полем status и значением ok.',
+        {'type':'object','properties':{'status':{'type':'string'}},'required':['status'],'additionalProperties':False}, 64)
+    try:
+        output = json.loads(result['response'])
+    except (ValueError, KeyError, TypeError) as exc:
+        raise ValueError('Яндекс ответил, но формат проверки неверный') from exc
+    if result.get('done_reason') == 'length' or not isinstance(output, dict) or output.get('status') != 'ok':
+        raise ValueError('Яндекс не завершил проверочный ответ')
 
 
 class ArchiveImport(BaseModel):
@@ -260,6 +279,42 @@ class News:
         values = dict(self.get('settings', {}))
         values['interval'] = 15
         return Settings(**values)
+
+    async def connect_yandex(self, value):
+        folder, model = model_location(value.folder_id, value.model)
+        store = self.yandex_key
+        previous = store.read() if store.configured() else None
+        supplied = value.key.get_secret_value().strip() if value.key else ''
+        if not supplied and not previous:
+            raise ValueError('Введите секретное значение API-ключа сервисного аккаунта Яндекса.')
+        key = clean_key(supplied or previous)
+        if key in (folder, model):
+            raise ValueError('Проверьте поля каталога и модели. В них не должно быть API-ключа.')
+        if value.check:
+            await check_yandex(key, folder, model)
+        # Only update the AI fields. Never enable the scheduler or change publication mode.
+        cfg = self.settings().model_dump()
+        cfg.update(provider='yandex', yandex_folder_id=folder, yandex_model=model)
+        replace = key != previous
+        try:
+            if replace:
+                store.save(key)
+            try:
+                self.put('settings', cfg)
+            except Exception:
+                self.db.rollback()
+                if replace:
+                    if previous is None:
+                        store.delete()
+                    else:
+                        store.save(previous)
+                raise
+        except (OSError, sqlite3.Error) as exc:
+            raise ValueError('Не удалось сохранить подключение. Проверьте права на каталог данных и место на диске.') from exc
+        message = ('Яндекс отвечает. Подключение сохранено.' if value.check
+                   else 'Настройки Яндекса сохранены без проверки.')
+        return {'configured': True, 'provider': 'yandex', 'folder_id': folder,
+                'models': [model], 'checked': value.check, 'message': message}
 
     def log(self, text):
         self.db.execute('INSERT INTO logs(created,message) VALUES (?,?)', (time.time(), text))
@@ -928,20 +983,16 @@ def install(gateway=None, *, app=None, provider=None, prefix='/api/admin/news', 
             return {'name': 'Список каналов и групп аккаунта обновлён'}
         return await guarded(work)
 
+    @router.post('/yandex-connect')
+    async def connect_yandex(value: YandexConnection):
+        return await guarded(lambda: module().connect_yandex(value))
+
     @router.post('/ai')
     async def ai():
         async def work():
             cfg = module().settings()
             if cfg.provider == 'yandex':
-                result = await module().ai_completion(cfg,
-                    'Проверка API. Верни JSON с единственным полем status и значением ok.',
-                    {'type':'object','properties':{'status':{'type':'string'}},'required':['status'],'additionalProperties':False}, 64)
-                try:
-                    output = json.loads(result['response'])
-                except (ValueError, KeyError, TypeError) as exc:
-                    raise ValueError('Яндекс ответил, но формат проверки неверный') from exc
-                if result.get('done_reason') == 'length' or not isinstance(output, dict) or output.get('status') != 'ok':
-                    raise ValueError('Яндекс не завершил проверочный ответ')
+                await check_yandex(module().yandex_key.read(), cfg.yandex_folder_id, cfg.yandex_model)
                 return {'provider':'yandex', 'models':[cfg.yandex_model], 'message':'Яндекс отвечает. Тестовая генерация выполнена успешно.'}
             result = await module().request('GET', cfg.ollama + '/api/tags')
             return {'provider':'ollama', 'models': [m['name'] for m in result.get('models', [])]}
