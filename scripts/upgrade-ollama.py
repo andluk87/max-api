@@ -136,25 +136,27 @@ def current(settings):
     return {k:settings[k] for k in ('provider','ollama','model')}
 
 async def probe(cfg):
-    from app.news import News
+    from app.news import News, validate_summary
     with tempfile.TemporaryDirectory() as sandbox:
         test = News(Path(sandbox))
         try:
             test.put('settings', cfg)
-            story = {'title':'В городской библиотеке откроется читальный зал',
-                     'text':('Городская библиотека объявила об открытии нового читального зала 15 сентября. '
-                       'В зале установили 40 рабочих столов, оборудовали места для посетителей на колясках '
-                       'и выделили отдельную комнату для занятий в группах. Работы продолжались три месяца. '
-                       'На полках разместили две тысячи книг по истории, географии и краеведению. '
-                       'В первый день библиотекари проведут две экскурсии, в 11 и в 15 часов. '
-                       'Участникам покажут, как искать редкие издания в электронном каталоге. '
-                       'Вход на экскурсии свободный, записаться можно по телефону библиотеки. '
-                       'После открытия зал будет работать со вторника по воскресенье с 10 до 19 часов. '
-                       'Понедельник останется выходным днём. Пользоваться залом можно бесплатно.')}
-            result = await test.generate(story)
-            if sum('а' <= c <= 'я' for c in result['summary'].lower()) < 40:
+            settings = test.settings()
+            # Exercise the production transport and validator. Keep a cold CPU
+            # installation check small enough for the parser's 180 s timeout.
+            prompt = ('Кратко перескажи новость на русском. Верни JSON: title — заголовок, '
+                      'summary — две фразы, 150–190 символов. '
+                      '15 сентября в городской библиотеке откроется новый читальный зал на 40 мест. '
+                      'В нём две тысячи книг, есть места для посетителей на колясках. '
+                      'В день открытия пройдут экскурсии в 11 и 15 часов. Вход свободный.')
+            schema = {'type':'object','properties':{'title':{'type':'string'},'summary':{'type':'string'}},
+                      'required':['title','summary'],'additionalProperties':False}
+            result = await test.ai_completion(settings, prompt, schema, 160)
+            _, text = validate_summary(result, settings, 'Открытие читального зала')
+            if sum('а' <= c <= 'я' for c in text.lower()) < 40:
                 raise ValueError('Модель не ответила на русском языке.')
-            print('Пробный пересказ на русском прошёл проверку, символов:',len(result['summary']))
+            print('Пробный пересказ на русском прошёл проверку, символов:',len(text))
+            print(' '.join(text.split()))
         finally:
             await test.close()
 
@@ -168,7 +170,12 @@ elif op == 'test':
         sys.exit('Разрешена только локальная проверка Ollama.')
     if target['ollama']=='http://ollama:11434' and urllib.request.getproxies().get('http') and not urllib.request.proxy_bypass('ollama'):
         sys.exit('В настройках прокси контейнера max-api добавьте имя ollama в NO_PROXY.')
-    asyncio.run(probe(dict(cfg, **target)))
+    try:
+        asyncio.run(probe(dict(cfg, **target)))
+    except asyncio.TimeoutError:
+        sys.exit('Пересказ превысил лимит 180 с. Проверьте загрузку процессора и доступную память.')
+    except ValueError as exc:
+        sys.exit('Пробный пересказ отклонён. ' + str(exc))
 elif op == 'write':
     target=params['target']
     if current(cfg) != target:
