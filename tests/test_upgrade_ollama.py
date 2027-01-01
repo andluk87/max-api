@@ -198,3 +198,26 @@ def test_does_not_retry_forbidden(monkeypatch):
     with pytest.raises(RuntimeError, match='HTTP 403'):
         upgrade.admin('cid', 'read')
     result.assert_called_once()
+
+
+@pytest.mark.parametrize('recover,health,code,count', [
+    (True, 'unhealthy', 75, 1),
+    (False, 'unhealthy', 75, 0),
+    (True, 'starting', 75, 0),
+    (True, 'healthy', 75, 0),
+    (True, 'unhealthy', 74, 0),
+])
+def test_max_recovery_is_opt_in_and_limited(monkeypatch, recover, health, code, count):
+    from unittest.mock import Mock
+    unavailable = SimpleNamespace(returncode=code, stderr='Нет ответа')
+    ready = SimpleNamespace(returncode=0, stdout='ready')
+    attempt = Mock(side_effect=[unavailable] * 5 + [ready])
+    run = Mock()
+    monkeypatch.setattr(upgrade, 'run', run)
+    monkeypatch.setattr(upgrade.subprocess, 'run', attempt)
+    monkeypatch.setattr(upgrade, 'api_state', lambda api: 'state=running health=' + health)
+    monkeypatch.setattr(upgrade.time, 'sleep', lambda delay: None)
+    assert upgrade.admin('cid', 'read', recover_max=recover) == 'ready'
+    assert run.call_count == count
+    if count:
+        run.assert_called_once_with('docker', 'restart', '-t', '60', 'cid')

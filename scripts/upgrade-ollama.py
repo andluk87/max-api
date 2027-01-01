@@ -162,9 +162,12 @@ def fetch(req, timeout):
         if error.code == 403 and req.full_url == base:
             sys.exit('MAX API вернул HTTP 403. Проверьте доступ администратора к ИИ-парсеру.')
         sys.exit('MAX API ' + origin + ' вернул HTTP ' + str(error.code) + ' на ' + req.selector)
-    except (urllib.error.URLError, OSError):
+    except (urllib.error.URLError, OSError) as exc:
+        if req.full_url == origin + '/healthz' and isinstance(getattr(exc, 'reason', exc), ConnectionRefusedError):
+            print('MAX API ' + origin + ' отклонил соединение.', file=sys.stderr)
+            sys.exit(75)
         print('MAX API ' + origin + ' не отвечает.', file=sys.stderr)
-        sys.exit(75)
+        sys.exit(74)
     except ValueError:
         sys.exit('MAX API ' + origin + ' вернул неверный формат данных.')
 
@@ -244,7 +247,7 @@ def api_state(api):
     return result.stdout.strip() if result.returncode == 0 else 'контейнер не найден'
 
 
-def admin(api, op, **params):
+def admin(api, op, *, recover_max=False, **params):
     cmd = ['docker', 'exec', '-i', api, 'python', '-', json.dumps(dict(op=op, **params))]
     # Only the initial read can be replayed. Never repeat a generation or a settings PUT.
     if op != 'read':
@@ -252,6 +255,7 @@ def admin(api, op, **params):
     say('Проверяем готовность MAX API и доступ к ИИ-парсеру…')
     deadline = time.monotonic() + 120
     report_at = 0
+    refused = 0
     while True:
         try:
             result = subprocess.run(cmd, input=ADMIN, capture_output=True, text=True,
@@ -263,12 +267,23 @@ def admin(api, op, **params):
             say('MAX API готов.')
             return result.stdout.strip()
         reason = result.stderr.strip()
-        if result.returncode != 75 and 'is restarting' not in reason.lower():
+        if result.returncode not in (74, 75) and 'is restarting' not in reason.lower():
             raise RuntimeError(reason if reason and 'Traceback' not in reason else
                                'Не удалось прочитать настройки MAX API. ' + api_state(api))
         now = time.monotonic()
         if now >= deadline:
             break
+        # A slow response or failed authorization is not a reason to interrupt MAX.
+        refused = refused + 1 if result.returncode == 75 else 0
+        if recover_max and refused >= 2:
+            state = api_state(api).split()
+            if 'state=running' in state and 'health=unhealthy' in state:
+                say('MAX API дважды отклонил соединение и имеет статус unhealthy. Один перезапуск max-api…')
+                run('docker', 'restart', '-t', '60', api)
+                recover_max = False
+                deadline = time.monotonic() + 120
+                report_at = 0
+                continue
         if now >= report_at:
             say(f'{reason} Ждём запуска, осталось до {int(deadline - now)} с. ' + api_state(api))
             report_at = now + 20
@@ -325,7 +340,7 @@ def up(cmd):
     run(*cmd, 'up', '-d', '--no-deps', '--no-build', '--pull', 'never', 'ollama', capture=False)
 
 
-def upgrade():
+def upgrade(*, recover_max=False):
     files = compose_files()
     previous = compose(files)
     require(Path('VERSION').read_text().strip() == '1.14.2', 'Сначала установите MAX API 1.14.2.')
@@ -343,7 +358,7 @@ def upgrade():
             'В локальных настройках переопределён образ Ollama.')
     require(not cfg['services']['ollama'].get('gpus') and not cfg['services']['ollama'].get('deploy',{}).get('resources',{}).get('reservations',{}).get('devices'),
             'Обнаружено ускорение GPU. Этот выпуск рассчитан на стандартную CPU-конфигурацию.')
-    before = json.loads(admin(api, 'read'))
+    before = json.loads(admin(api, 'read', recover_max=recover_max))
     target = {'provider':'ollama', 'ollama':choose_endpoint(cfg, before['ollama']), 'model':MODEL}
     models = list_models(server)
     say(f'Сейчас {old_image}. Установленные модели: {", ".join(sorted(models)) or "нет"}.')
@@ -420,6 +435,7 @@ def upgrade():
 
 
 def main():
+    require(sys.argv[1:] in ([], ['--recover-max']), 'Допустимый параметр: --recover-max')
     os.umask(0o022)
     signal.signal(signal.SIGTERM, signal.default_int_handler)
     signal.signal(signal.SIGHUP, signal.default_int_handler)
@@ -430,7 +446,7 @@ def main():
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             raise RuntimeError('Обновление в этом каталоге уже запущено.')
-        upgrade()
+        upgrade(recover_max='--recover-max' in sys.argv[1:])
     finally:
         os.close(fd)
 
