@@ -162,3 +162,39 @@ def test_production_settings_only_after_good_summary(monkeypatch, tmp_path, outc
             assert writes[-1]==initial
         else:
             assert not writes and not persist.called
+
+
+def test_waits_for_api_startup_before_reading_settings(monkeypatch, capsys):
+    import subprocess
+    from unittest.mock import Mock
+    result = Mock(side_effect=[
+        subprocess.CompletedProcess([], 75, '', 'MAX API не отвечает.'),
+        subprocess.CompletedProcess([], 1, '', 'Container is restarting, wait until the container is running'),
+        subprocess.CompletedProcess([], 0, '{"model":"qwen2.5:3b"}', ''),
+    ])
+    monkeypatch.setattr(upgrade.subprocess, 'run', result)
+    monkeypatch.setattr(upgrade, 'api_state', lambda api: 'health=starting')
+    monkeypatch.setattr(upgrade.time, 'sleep', lambda delay: None)
+    assert upgrade.admin('cid', 'read') == '{"model":"qwen2.5:3b"}'
+    assert result.call_count == 3
+    assert 'health=starting' in capsys.readouterr().out
+
+
+def test_read_timeout_reports_status(monkeypatch):
+    from unittest.mock import Mock
+    clock = SimpleNamespace(monotonic=Mock(side_effect=[10, 10, 131]))
+    monkeypatch.setattr(upgrade, 'time', clock)
+    monkeypatch.setattr(upgrade.subprocess, 'run', lambda *args, **kwargs:
+                        SimpleNamespace(returncode=75, stderr='Нет ответа'))
+    monkeypatch.setattr(upgrade, 'api_state', lambda api: 'health=unhealthy')
+    with pytest.raises(RuntimeError, match='health=unhealthy'):
+        upgrade.admin('cid', 'read')
+
+
+def test_does_not_retry_forbidden(monkeypatch):
+    from unittest.mock import Mock
+    result = Mock(return_value=SimpleNamespace(returncode=1, stderr='HTTP 403'))
+    monkeypatch.setattr(upgrade.subprocess, 'run', result)
+    with pytest.raises(RuntimeError, match='HTTP 403'):
+        upgrade.admin('cid', 'read')
+    result.assert_called_once()

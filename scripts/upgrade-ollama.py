@@ -117,20 +117,71 @@ def git_or_archive(current, path):
 
 # Executed inside the running API container. Credentials never leave the container.
 ADMIN = r"""
-import asyncio, json, os, sys, tempfile, urllib.request
+import asyncio, json, os, sys, tempfile, urllib.error, urllib.request
 from pathlib import Path
 
 params = json.loads(sys.argv[1])
-base = 'http://127.0.0.1:8087/api/admin/news'
-client = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+op = params['op']
+
+def local_origin():
+    # Published host ports are unrelated to the port inside max-api.
+    args = Path('/proc/1/cmdline').read_bytes().decode(errors='replace').split('\0')
+    host, port = '127.0.0.1', '8087'
+    if 'app.main:app' in args:
+        def option(name, default):
+            for i, arg in enumerate(args):
+                if arg == '--' + name and i+1 < len(args):
+                    return args[i+1]
+                if arg.startswith('--' + name + '='):
+                    return arg.split('=', 1)[1]
+            return os.getenv('UVICORN_' + name.upper(), default)
+        host, port = option('host', host), option('port', port)
+    if host in ('::', '::1'):
+        host = '[::1]'
+    elif host in ('127.0.0.1', '0.0.0.0', 'localhost'):
+        host = '127.0.0.1'
+    else:
+        sys.exit('Проверьте --host у max-api. Для установки нужен локальный доступ внутри контейнера.')
+    if not port.isdecimal() or not 1 <= int(port) <= 65535:
+        sys.exit('Проверьте --port у max-api.')
+    return 'http://' + host + ':' + port
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args):
+        return None
+
+origin = local_origin()
+base = origin + '/api/admin/news'
+client = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
+
+def fetch(req, timeout):
+    try:
+        with client.open(req, timeout=timeout) as resp:
+            return json.load(resp)
+    except urllib.error.HTTPError as error:
+        if error.code == 403 and req.full_url == base:
+            sys.exit('MAX API вернул HTTP 403. Проверьте доступ администратора к ИИ-парсеру.')
+        sys.exit('MAX API ' + origin + ' вернул HTTP ' + str(error.code) + ' на ' + req.selector)
+    except (urllib.error.URLError, OSError):
+        print('MAX API ' + origin + ' не отвечает.', file=sys.stderr)
+        sys.exit(75)
+    except ValueError:
+        sys.exit('MAX API ' + origin + ' вернул неверный формат данных.')
+
+# Identify the local service without credentials before sending the admin key.
+if fetch(urllib.request.Request(origin + '/healthz'), 3) != {'ok': True}:
+    sys.exit('Не пройдена проверка MAX API /healthz.')
+spec = fetch(urllib.request.Request(origin + '/openapi.json'), 10)
+info = spec.get('info', {}) if isinstance(spec, dict) else {}
+if info.get('title') != 'MAX User Account API' or info.get('version') != '1.14.2':
+    sys.exit('Ожидается работающий MAX API 1.14.2. Проверьте версию контейнера max-api.')
 
 def request(changes=None):
     data = json.dumps(changes).encode() if changes else None
     req = urllib.request.Request(base + ('/settings' if changes else ''), data=data,
         headers={'Authorization':'Bearer ' + os.environ['API_KEY'], 'Content-Type':'application/json'},
         method='PUT' if changes else 'GET')
-    with client.open(req, timeout=600 if changes else 30) as resp:
-        return json.load(resp)
+    return fetch(req, 600 if changes else 30)
 
 def current(settings):
     return {k:settings[k] for k in ('provider','ollama','model')}
@@ -161,7 +212,6 @@ async def probe(cfg):
             await test.close()
 
 cfg = request()['settings']
-op = params['op']
 if op == 'read':
     print(json.dumps(current(cfg)))
 elif op == 'test':
@@ -187,8 +237,44 @@ elif op == 'write':
 """
 
 
+def api_state(api):
+    template = ('state={{.State.Status}} health={{if .State.Health}}{{.State.Health.Status}}{{else}}-{{end}} '
+                'restarts={{.RestartCount}} exit={{.State.ExitCode}} oom={{.State.OOMKilled}}')
+    result = subprocess.run(['docker', 'inspect', '-f', template, api], capture_output=True, text=True)
+    return result.stdout.strip() if result.returncode == 0 else 'контейнер не найден'
+
+
 def admin(api, op, **params):
-    return run('docker', 'exec', '-i', api, 'python', '-', json.dumps(dict(op=op, **params)), source=ADMIN)
+    cmd = ['docker', 'exec', '-i', api, 'python', '-', json.dumps(dict(op=op, **params))]
+    # Only the initial read can be replayed. Never repeat a generation or a settings PUT.
+    if op != 'read':
+        return run(*cmd, source=ADMIN)
+    say('Проверяем готовность MAX API и доступ к ИИ-парсеру…')
+    deadline = time.monotonic() + 120
+    report_at = 0
+    while True:
+        try:
+            result = subprocess.run(cmd, input=ADMIN, capture_output=True, text=True,
+                                    timeout=max(1, deadline - time.monotonic()))
+        except subprocess.TimeoutExpired:
+            reason = 'Истекло время ожидания MAX API.'
+            break
+        if result.returncode == 0:
+            say('MAX API готов.')
+            return result.stdout.strip()
+        reason = result.stderr.strip()
+        if result.returncode != 75 and 'is restarting' not in reason.lower():
+            raise RuntimeError(reason if reason and 'Traceback' not in reason else
+                               'Не удалось прочитать настройки MAX API. ' + api_state(api))
+        now = time.monotonic()
+        if now >= deadline:
+            break
+        if now >= report_at:
+            say(f'{reason} Ждём запуска, осталось до {int(deadline - now)} с. ' + api_state(api))
+            report_at = now + 20
+        time.sleep(min(2, deadline - now))
+    raise RuntimeError(reason + ' Проверьте запуск max-api. ' + api_state(api) +
+                       ' Настройки и контейнер Ollama не изменены.')
 
 
 def single(cmd, service):
