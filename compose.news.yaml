@@ -1,7 +1,13 @@
 # docker compose -f compose.yaml -f compose.news.yaml up -d --build
 services:
   ollama:
-    image: ollama/ollama:0.11.4
+    # The official Linux amd64 ROCm image includes the CPU runner and omits CUDA.
+    # No GPU devices are passed through on this CPU server.
+    image: ollama/ollama:0.40.26-rocm
+    environment:
+      OLLAMA_NO_CLOUD: "1"
+      OLLAMA_MAX_LOADED_MODELS: "1"
+      OLLAMA_NUM_PARALLEL: "1"
     restart: unless-stopped
     volumes:
       - ollama-data:/root/.ollama
