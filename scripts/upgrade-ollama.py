@@ -166,6 +166,8 @@ elif op == 'test':
     target=params['target']
     if target['provider'] != 'ollama':
         sys.exit('Разрешена только локальная проверка Ollama.')
+    if target['ollama']=='http://ollama:11434' and urllib.request.getproxies().get('http') and not urllib.request.proxy_bypass('ollama'):
+        sys.exit('В настройках прокси контейнера max-api добавьте имя ollama в NO_PROXY.')
     asyncio.run(probe(dict(cfg, **target)))
 elif op == 'write':
     target=params['target']
@@ -195,8 +197,13 @@ def model_mount(cid):
     return roots[0]
 
 
+def local_cli(cid):
+    # The server binds to 0.0.0.0. Always use loopback for CLI calls inside its own container.
+    return ['docker','exec','-e','OLLAMA_HOST=127.0.0.1:11434',cid,'ollama']
+
+
 def list_models(cid):
-    listing = run('docker', 'exec', cid, 'ollama', 'list')
+    listing = run(*local_cli(cid), 'list')
     return {line.split()[0] for line in listing.splitlines()[1:] if line.strip()}
 
 
@@ -204,7 +211,7 @@ def wait_for_ollama(cmd, mount, version):
     cid = single(cmd, 'ollama')
     require(model_mount(cid) == mount, 'Docker подключил другой том моделей.')
     for _ in range(40):
-        check = subprocess.run(['docker','exec',cid,'ollama','--version'], text=True, capture_output=True)
+        check = subprocess.run([*local_cli(cid), '--version'], text=True, capture_output=True)
         if check.returncode == 0 and 'ollama version is ' + version in check.stdout.splitlines():
             return cid
         time.sleep(2)
@@ -214,7 +221,7 @@ def wait_for_ollama(cmd, mount, version):
 def pull_model(cid):
     for attempt in range(1, 4):
         say(f'Загрузка {MODEL}, попытка {attempt}/3. Первая загрузка около 4,7 ГБ.')
-        if subprocess.run(['docker', 'exec', cid, 'ollama', 'pull', MODEL]).returncode == 0:
+        if subprocess.run([*local_cli(cid), 'pull', MODEL]).returncode == 0:
             return
         if attempt != 3:
             time.sleep(5)
