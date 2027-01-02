@@ -9,6 +9,9 @@ const assert=require('node:assert/strict');
  try{
   const admin=await browser.newPage(),guest=await browser.newPage({viewport:{width:1366,height:900}});
   const errors=[],name='Чат '+Date.now();
+  const code='const result = "Добрый день"; // Фраза\nconsole.log(result, 15);';
+  const answer=['# Тестовый ответ','','- **Вызов** функции `log`','- <img src="/private" onerror="alert(1)">',
+    '', '3. ![Фото](/private)', '', '```js', code, '```'].join('\n');
   let replies=0;
   for(const page of [admin,guest]){
    page.setDefaultTimeout(15000);
@@ -27,7 +30,9 @@ const assert=require('node:assert/strict');
      replies++;
      assert.ok(req.headers().authorization?.startsWith('Bearer maxchat_'));
      assert.equal(req.postDataJSON().model,'qwen2.5:1.5b');
-     return route.fulfill({contentType:'application/x-ndjson',body:'{"delta":"Тестовый ответ"}\n{"done":true,"revision":1,"truncated":true,"first_ms":724,"fallback":true}\n'});
+     const chunks=[{delta:answer.slice(0,20)},{delta:answer.slice(20)},
+       {done:true,revision:1,truncated:true,first_ms:724,fallback:true}];
+     return route.fulfill({contentType:'application/x-ndjson',body:chunks.map(chunk=>JSON.stringify(chunk)).join('\n')+'\n'});
     }
     return route.continue();
    });
@@ -78,6 +83,35 @@ const assert=require('node:assert/strict');
   await input.press('Enter');
   await guest.getByText('Тестовый ответ',{exact:true}).waitFor();
   assert.equal(replies,1);
+  const rich=guest.locator('.ai-chat-text.ai-markdown');
+  assert.equal(await rich.locator('h3').textContent(),'Тестовый ответ');
+  assert.equal(await rich.locator('ul li').count(),2);
+  assert.equal(await rich.locator('li strong').textContent(),'Вызов');
+  assert.equal(await rich.locator('li code').textContent(),'log');
+  assert.equal(await rich.locator('img,script,a').count(),0);
+  assert.equal(await rich.locator('ol').getAttribute('start'),'3');
+  assert.equal(await rich.locator('pre code').textContent(),code);
+  assert.equal(await rich.locator('.ai-token-keyword').textContent(),'const');
+  assert.equal(await rich.locator('.ai-token-comment').textContent(),'// Фраза');
+  await guest.evaluate(()=>Object.defineProperty(navigator,'clipboard',{value:{
+    writeText:async text=>{window.copied=text;}
+  },configurable:true}));
+  await rich.locator('.ai-code-copy').click();
+  assert.equal(await guest.evaluate(()=>window.copied),code);
+  await guest.locator('.ai-chat-copy').click();
+  assert.equal(await guest.evaluate(()=>window.copied),answer);
+  // A LAN deployment without HTTPS may only have execCommand.
+  await guest.evaluate(()=>{
+    Object.defineProperty(navigator,'clipboard',{value:undefined});
+    document.execCommand=command=>{
+      const field=document.activeElement;
+      window.copied=field.value.slice(field.selectionStart,field.selectionEnd);
+      return command==='copy';
+    };
+  });
+  await rich.locator('.ai-code-copy').click();
+  assert.equal(await guest.evaluate(()=>window.copied),code);
+  assert.equal(await guest.locator('.ai-copy-source').count(),0);
   const timing=guest.locator('.ai-chat-latency');
   await timing.waitFor();
   assert.equal(await timing.innerText(),'Начало за 0,7 с');

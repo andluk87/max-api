@@ -1,93 +1,94 @@
-<svg viewBox="0 0 640 554" xmlns="http://www.w3.org/2000/svg" fill="none">
-  <defs>
-    <linearGradient id="top" x1="260" y1="146" x2="312" y2="281" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#f8f6ff"/><stop offset=".34" stop-color="#dfdcff"/><stop offset=".75" stop-color="#ada6ff"/><stop offset="1" stop-color="#8e7bf8"/>
-    </linearGradient>
-    <linearGradient id="fold" x1="260" y1="280" x2="301" y2="335" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#4230b1"/><stop offset=".62" stop-color="#6146dc"/><stop offset="1" stop-color="#8e68fe"/>
-    </linearGradient>
-    <linearGradient id="bottom" x1="257" y1="370" x2="314" y2="303" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#5643c4"/><stop offset=".69" stop-color="#322296"/><stop offset="1" stop-color="#2a1c77"/>
-    </linearGradient>
-    <linearGradient id="face" x1="446" y1="103" x2="378" y2="411" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#ddd4ff"/><stop offset=".22" stop-color="#a9acff"/><stop offset=".55" stop-color="#8271ff"/><stop offset=".81" stop-color="#6350ed"/><stop offset="1" stop-color="#4237c5"/>
-    </linearGradient>
-    <linearGradient id="light" x1="335" y1="199" x2="472" y2="317" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#ffd9ff" stop-opacity=".89"/><stop offset=".36" stop-color="#debfff" stop-opacity=".2"/><stop offset=".73" stop-color="#714dff" stop-opacity="0"/><stop offset="1" stop-color="#534cff" stop-opacity=".62"/>
-    </linearGradient>
-    <linearGradient id="rim" x1="270" y1="233" x2="428" y2="376" gradientUnits="userSpaceOnUse">
-      <stop stop-color="white"/><stop offset=".35" stop-color="#efe7ff"/><stop offset="1" stop-color="#9182ff"/>
-    </linearGradient>
-    <linearGradient id="edge" x1="153" y1="224" x2="369" y2="304" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#c5caff"/><stop offset=".4" stop-color="#897cff"/><stop offset="1" stop-color="#463ec5"/>
-    </linearGradient>
-    <linearGradient id="bubble" x2=".22" y2="1">
-      <stop stop-color="#fff"/><stop offset=".56" stop-color="#f9f8ff"/><stop offset="1" stop-color="#dbdaff"/>
-    </linearGradient>
-    <linearGradient id="lip" x2=".22" y2="1">
-      <stop stop-color="white"/><stop offset="1" stop-color="#c1bafc"/>
-    </linearGradient>
-    <radialGradient id="pearl" cx=".28" cy=".2" r=".86">
-      <stop stop-color="#fff"/><stop offset=".22" stop-color="#f4e3ff"/><stop offset=".69" stop-color="#ac9aff"/><stop offset=".88" stop-color="#8372fa"/><stop offset="1" stop-color="#b3a5ff"/>
-    </radialGradient>
-    <radialGradient id="sky" cx=".28" cy=".2" r=".86">
-      <stop stop-color="white"/><stop offset=".35" stop-color="#b8edff"/><stop offset=".88" stop-color="#7286ff"/><stop offset="1" stop-color="#8ec0ff"/>
-    </radialGradient>
-    <radialGradient id="bead" cx=".3" cy=".1" r=".9">
-      <stop stop-color="#c7bfff"/><stop offset=".69" stop-color="#9581fe"/><stop offset="1" stop-color="#6753e6"/>
-    </radialGradient>
-    <linearGradient id="trail" x1="8" y1="403" x2="292" y2="331" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#9987e8" stop-opacity="0"/><stop offset=".4" stop-color="#a393f7"/><stop offset="1" stop-color="#715aea"/>
-    </linearGradient>
-    <filter id="fog" x="-80%" y="-200%" width="260%" height="500%"><feGaussianBlur stdDeviation="17"/></filter>
-    <filter id="lift" x="-60%" y="-60%" width="230%" height="260%" color-interpolation-filters="sRGB">
-      <feDropShadow dx="3" dy="20" stdDeviation="19" flood-color="#5749cc" flood-opacity=".18"/>
-      <feDropShadow dx="0" dy="5" stdDeviation="3" flood-color="#7767d7" flood-opacity=".09"/>
-    </filter>
-    <filter id="flying" x="-60%" y="-60%" width="230%" height="260%" color-interpolation-filters="sRGB">
-      <feDropShadow dx="-2" dy="32" stdDeviation="24" flood-color="#5a45ee" flood-opacity=".24"/>
-    </filter>
-    <path id="spark" d="M0 -21 Q2 -4 5 -4 Q8 -2 19 0 Q4 2 3 6 Q1 11 0 21 Q-2 5 -5 4 Q-8 2 -19 0 Q-3 -2 -3 -6Z"/>
-    <path id="speech" d="M-50 -9 Q-50 -36 -22 -36 H23 Q51 -36 51 -9 V8 Q51 35 23 35 H4 L-13 48 Q-19 52 -19 44 V35 H-22 Q-50 35 -50 8 Z"/>
-  </defs>
-  <g stroke="white" opacity=".6">
-    <ellipse cx="331" cy="266" rx="271" ry="172" transform="rotate(-35 331 266)" stroke-width="1.4"/>
-    <ellipse cx="331" cy="266" rx="303" ry="203" transform="rotate(-35 331 266)" stroke-dasharray="3 7"/>
-    <ellipse cx="324" cy="262" rx="284" ry="124" transform="rotate(19 324 262)" opacity=".8"/>
-  </g>
-  <path d="M-2 408C107 498 214 459 182 396C164 360 113 380 130 415C149 452 204 437 281 340" stroke="url(#trail)" stroke-width="3" stroke-linecap="round" stroke-dasharray="6 10"/>
-  <ellipse cx="345" cy="459" rx="123" ry="12" opacity=".19" fill="#654dec" filter="url(#fog)"/>
-  <g transform="translate(-8 3) rotate(-5 341 255)" filter="url(#flying)">
-    <path d="M138 215Q134 201 147 200L524 113Q535 111 530 125L421 395Q416 412 404 401L330 335L269 366Q260 373 257 361L234 258L146 224Q139 221 138 215Z" fill="url(#edge)"/>
-    <path d="M233 252L526 114L269 362Q260 371 257 360Z" fill="url(#fold)"/>
-    <path d="M260 364Q264 367 270 363L350 322L291 283Z" fill="url(#bottom)"/>
-    <path d="M138 208Q133 199 149 195L518 109Q540 104 525 118L234 253L143 216Q139 214 138 208Z" fill="url(#top)" stroke="url(#rim)" stroke-width="2.2"/>
-    <path d="M151 196L521 110L230 246Z" fill="white" opacity=".15"/>
-    <path d="M262 365L283 286Q285 280 293 274L523 114L292 293Z" fill="#a690ff"/>
-    <path id="front" d="M288 282L518 112Q537 99 530 119L421 389Q416 406 402 393L288 292Q282 287 288 282Z" fill="url(#face)"/>
-    <use href="#front" fill="url(#light)" stroke="url(#rim)" stroke-width="2"/>
-    <path d="M288 287L522 112L322 278L402 388Z" fill="white" opacity=".065"/>
-    <path d="M287 285L523 111M148 196L517 110" stroke="white" opacity=".81" stroke-width="1.7" stroke-linecap="round"/>
-  </g>
-  <g transform="translate(152 106) rotate(-12) scale(.93)" filter="url(#lift)">
-    <use href="#speech" fill="url(#lip)" transform="translate(1 5)"/>
-    <use href="#speech" fill="url(#bubble)" stroke="white" stroke-width="2.5"/>
-    <g fill="url(#bead)"><circle cx="-19" cy="0" r="6.7"/><circle r="6.7"/><circle cx="19" r="6.7"/></g>
-  </g>
-  <g transform="translate(531 347) rotate(13) scale(.88)" filter="url(#lift)">
-    <use href="#speech" fill="url(#lip)" transform="translate(1 5) scale(-1 1)"/>
-    <use href="#speech" fill="url(#bubble)" stroke="white" stroke-width="2.5" transform="scale(-1 1)"/>
-    <path d="M-25 0L-14 11L5 -12M-4 5L3 11L23 -12" stroke="url(#bead)" stroke-linecap="round" stroke-linejoin="round" stroke-width="7.5"/>
-  </g>
-  <use href="#spark" transform="translate(266 76) scale(.75)" fill="#a28cff"/>
-  <use href="#spark" transform="translate(553 195) scale(1.05)" fill="white"/>
-  <use href="#spark" transform="translate(578 173) scale(.4)" fill="white"/>
-  <use href="#spark" transform="translate(87 301) scale(.9)" fill="white"/>
-  <use href="#spark" transform="translate(104 283) scale(.4)" fill="white"/>
-  <use href="#spark" transform="translate(321 412) scale(.6)" fill="#9883f9"/>
-  <circle cx="70" cy="202" r="9" fill="url(#pearl)"/>
-  <circle cx="407" cy="70" r="7" fill="url(#sky)"/>
-  <circle cx="574" cy="270" r="10" fill="url(#pearl)"/>
-  <circle cx="462" cy="440" r="16" fill="url(#sky)"/>
-  <circle cx="182" cy="329" r="12" fill="url(#pearl)"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-320 -320 640 640" fill="none">
+<defs>
+<linearGradient id="glass" x1="0" x2=".95" y1=".15" y2=".88">
+<stop stop-color="#234fe2"/><stop offset=".12" stop-color="#76dfff"/><stop offset=".23" stop-color="#edfaff"/>
+<stop offset=".35" stop-color="#82baff"/><stop offset=".46" stop-color="#386aff"/><stop offset=".6" stop-color="#1436d2"/>
+<stop offset=".68" stop-color="#436cff"/><stop offset=".8" stop-color="#9bcdff"/><stop offset=".91" stop-color="#c2fbff"/><stop offset="1" stop-color="#1353ff"/></linearGradient>
+<linearGradient id="depth" x1="0" y1=".75" x2="1" y2=".1">
+<stop stop-color="#17259b"/><stop offset=".21" stop-color="#265bff"/><stop offset=".4" stop-color="#050f67"/>
+<stop offset=".51" stop-color="#090e50"/><stop offset=".69" stop-color="#0021b9"/><stop offset=".82" stop-color="#5092ff"/><stop offset="1" stop-color="#bddfff"/></linearGradient>
+<path id="petal" fill-rule="evenodd" d="M253 0C264 95 226 184 128 193C46 201 37 143-48 160C-139 178-253 117-235 3C-215-125-114-125-56-180C26-258 126-242 162-165C191-98 247-97 253 0ZM102-24C101-75 38-105-17-85C-51-72-87-80-104-28C-129 52-67 88 4 87C85 86 103 34 102-24Z"/>
+</defs>
+<g transform="rotate(-25)">
+<use href="#petal" transform="translate(42.0 48.0) rotate(-17.0) scale(0.856)" stroke="url(#glass)" stroke-opacity="0.74" stroke-width="1.55" fill="url(#depth)" fill-opacity="0.94"/>
+<use href="#petal" transform="translate(41.9 49.7) rotate(-15.5) scale(0.860)" stroke="url(#glass)" stroke-opacity="0.78" stroke-width="1.55" fill="url(#depth)" fill-opacity="0.12"/>
+<use href="#petal" transform="translate(41.6 51.2) rotate(-14.0) scale(0.864)" stroke="url(#glass)" stroke-opacity="0.81" stroke-width="1.55" fill="url(#depth)" fill-opacity="0.12"/>
+<use href="#petal" transform="translate(41.2 52.6) rotate(-12.5) scale(0.869)" stroke="url(#glass)" stroke-opacity="0.85" stroke-width="1.55" fill="url(#depth)" fill-opacity="0.12"/>
+<use href="#petal" transform="translate(40.6 53.8) rotate(-10.9) scale(0.874)" stroke="url(#glass)" stroke-opacity="0.88" stroke-width="1.55" fill="url(#depth)" fill-opacity="0.12"/>
+<use href="#petal" transform="translate(39.8 54.8) rotate(-9.4) scale(0.879)" stroke="url(#glass)" stroke-opacity="0.91" stroke-width="1.55" fill="url(#depth)" fill-opacity="0.12"/>
+<use href="#petal" transform="translate(38.8 55.6) rotate(-7.9) scale(0.884)" stroke="url(#glass)" stroke-opacity="0.93" stroke-width="1.55" fill="url(#depth)" fill-opacity="0.12"/>
+<use href="#petal" transform="translate(37.7 56.3) rotate(-6.4) scale(0.890)" stroke="url(#glass)" stroke-opacity="0.95" stroke-width="1.55" fill="url(#depth)" fill-opacity="0.12"/>
+<use href="#petal" transform="translate(36.4 56.7) rotate(-4.9) scale(0.896)" stroke="url(#glass)" stroke-opacity="0.96" stroke-width="1.55" fill="url(#depth)" fill-opacity="0.12"/>
+<use href="#petal" transform="translate(35.0 56.9) rotate(-3.4) scale(0.903)" stroke="url(#glass)" stroke-opacity="0.97" stroke-width="1.55" fill="url(#depth)" fill-opacity="0.11"/>
+<use href="#petal" transform="translate(33.4 57.0) rotate(-1.9) scale(0.909)" stroke="url(#glass)" stroke-opacity="0.97" stroke-width="1.55" fill="url(#depth)" fill-opacity="0.11"/>
+<use href="#petal" transform="translate(31.7 56.8) rotate(-0.4) scale(0.916)" stroke="url(#glass)" stroke-opacity="0.96" stroke-width="1.55" fill="url(#depth)" fill-opacity="0.11"/>
+<use href="#petal" transform="translate(29.9 56.5) rotate(1.1) scale(0.922)" stroke="url(#glass)" stroke-opacity="0.95" stroke-width="1.55" fill="url(#depth)" fill-opacity="0.11"/>
+<use href="#petal" transform="translate(27.9 55.9) rotate(2.7) scale(0.929)" stroke="url(#glass)" stroke-opacity="0.94" stroke-width="1.55" fill="url(#depth)" fill-opacity="0.10"/>
+<use href="#petal" transform="translate(25.8 55.2) rotate(4.2) scale(0.936)" stroke="url(#glass)" stroke-opacity="0.92" stroke-width="1.55" fill="url(#depth)" fill-opacity="0.10"/>
+<use href="#petal" transform="translate(23.6 54.3) rotate(5.7) scale(0.943)" stroke="url(#glass)" stroke-opacity="0.89" stroke-width="1.55" fill="url(#depth)" fill-opacity="0.10"/>
+<use href="#petal" transform="translate(21.3 53.2) rotate(7.2) scale(0.950)" stroke="url(#glass)" stroke-opacity="0.86" stroke-width="1.55" fill="url(#depth)" fill-opacity="0.10"/>
+<use href="#petal" transform="translate(18.9 51.9) rotate(8.7) scale(0.957)" stroke="url(#glass)" stroke-opacity="0.83" stroke-width="1.55" fill="url(#depth)" fill-opacity="0.09"/>
+<use href="#petal" transform="translate(16.4 50.4) rotate(10.2) scale(0.964)" stroke="url(#glass)" stroke-opacity="0.79" stroke-width="1.55" fill="url(#depth)" fill-opacity="0.09"/>
+<use href="#petal" transform="translate(13.8 48.7) rotate(11.7) scale(0.971)" stroke="url(#glass)" stroke-opacity="0.75" stroke-width="1.55" fill="url(#depth)" fill-opacity="0.09"/>
+<use href="#petal" transform="translate(11.2 46.9) rotate(13.2) scale(0.978)" stroke="url(#glass)" stroke-opacity="0.72" stroke-width="1.55" fill="url(#depth)" fill-opacity="0.08"/>
+<use href="#petal" transform="translate(8.6 44.9) rotate(14.8) scale(0.984)" stroke="url(#glass)" stroke-opacity="0.68" stroke-width="1.55" fill="url(#depth)" fill-opacity="0.08"/>
+<use href="#petal" transform="translate(5.9 42.8) rotate(16.3) scale(0.991)" stroke="url(#glass)" stroke-opacity="0.64" stroke-width="1.55" fill="url(#depth)" fill-opacity="0.08"/>
+<use href="#petal" transform="translate(3.2 40.5) rotate(17.8) scale(0.997)" stroke="url(#glass)" stroke-opacity="0.61" stroke-width="1.55" fill="url(#depth)" fill-opacity="0.08"/>
+<use href="#petal" transform="translate(0.5 38.1) rotate(19.3) scale(1.004)" stroke="url(#glass)" stroke-opacity="0.58" stroke-width="1.55" fill="url(#depth)" fill-opacity="0.07"/>
+<use href="#petal" transform="translate(-2.3 35.5) rotate(20.8) scale(1.010)" stroke="url(#glass)" stroke-opacity="0.56" stroke-width="1.55" fill="url(#depth)" fill-opacity="0.07"/>
+<use href="#petal" transform="translate(-5.0 32.8) rotate(22.3) scale(1.016)" stroke="url(#glass)" stroke-opacity="0.54" stroke-width="1.55" fill="url(#depth)" fill-opacity="0.07"/>
+<use href="#petal" transform="translate(-7.7 30.1) rotate(23.8) scale(1.021)" stroke="url(#glass)" stroke-opacity="0.52" stroke-width="1.55" fill="url(#depth)" fill-opacity="0.07"/>
+<use href="#petal" transform="translate(-10.4 27.2) rotate(25.3) scale(1.026)" stroke="url(#glass)" stroke-opacity="0.51" stroke-width="1.55" fill="url(#depth)" fill-opacity="0.06"/>
+<use href="#petal" transform="translate(-13.0 24.2) rotate(26.9) scale(1.031)" stroke="url(#glass)" stroke-opacity="0.51" stroke-width="1.55" fill="url(#depth)" fill-opacity="0.06"/>
+<use href="#petal" transform="translate(-15.5 21.1) rotate(28.4) scale(1.036)" stroke="url(#glass)" stroke-opacity="0.51" stroke-width="1.55" fill="url(#depth)" fill-opacity="0.06"/>
+<use href="#petal" transform="translate(-18.0 17.9) rotate(29.9) scale(1.040)" stroke="url(#glass)" stroke-opacity="0.52" stroke-width="1.55" fill="url(#depth)" fill-opacity="0.06"/>
+<use href="#petal" transform="translate(-20.5 14.7) rotate(31.4) scale(1.044)" stroke="url(#glass)" stroke-opacity="0.54" stroke-width="1.55" fill="url(#depth)" fill-opacity="0.06"/>
+<use href="#petal" transform="translate(-22.8 11.5) rotate(32.9) scale(1.048)" stroke="url(#glass)" stroke-opacity="0.56" stroke-width="1.55" fill="url(#depth)" fill-opacity="0.06"/>
+<use href="#petal" transform="translate(-25.1 8.2) rotate(34.4) scale(1.051)" stroke="url(#glass)" stroke-opacity="0.58" stroke-width="1.55" fill="url(#depth)" fill-opacity="0.06"/>
+<use href="#petal" transform="translate(-27.2 4.9) rotate(35.9) scale(1.054)" stroke="url(#glass)" stroke-opacity="0.61" stroke-width="1.55" fill="url(#depth)" fill-opacity="0.06"/>
+<use href="#petal" transform="translate(-29.2 1.5) rotate(37.5) scale(1.056)" stroke="url(#glass)" stroke-opacity="0.64" stroke-width="1.55" fill="url(#depth)" fill-opacity="0.06"/>
+<use href="#petal" transform="translate(-31.1 -1.8) rotate(39.0) scale(1.058)" stroke="url(#glass)" stroke-opacity="0.68" stroke-width="1.55" fill="url(#depth)" fill-opacity="0.06"/>
+<use href="#petal" transform="translate(-32.9 -5.2) rotate(40.5) scale(1.060)" stroke="url(#glass)" stroke-opacity="0.72" stroke-width="1.55" fill="url(#depth)" fill-opacity="0.06"/>
+<use href="#petal" transform="translate(-34.5 -8.5) rotate(42.0) scale(1.061)" stroke="url(#glass)" stroke-opacity="0.75" stroke-width="1.55" fill="url(#depth)" fill-opacity="0.06"/>
+<use href="#petal" transform="translate(-36.0 -11.8) rotate(43.5) scale(1.062)" stroke="url(#glass)" stroke-opacity="0.79" stroke-width="1.55" fill="url(#depth)" fill-opacity="0.06"/>
+<use href="#petal" transform="translate(-37.3 -15.0) rotate(45.0) scale(1.062)" stroke="url(#glass)" stroke-opacity="0.83" stroke-width="1.55" fill="url(#depth)" fill-opacity="0.06"/>
+<use href="#petal" transform="translate(-38.5 -18.2) rotate(46.5) scale(1.062)" stroke="url(#glass)" stroke-opacity="0.86" stroke-width="1.55" fill="url(#depth)" fill-opacity="0.06"/>
+<use href="#petal" transform="translate(-39.5 -21.4) rotate(48.0) scale(1.061)" stroke="url(#glass)" stroke-opacity="0.89" stroke-width="1.55" fill="url(#depth)" fill-opacity="0.06"/>
+<use href="#petal" transform="translate(-40.3 -24.5) rotate(49.6) scale(1.060)" stroke="url(#glass)" stroke-opacity="0.92" stroke-width="1.55" fill="url(#depth)" fill-opacity="0.06"/>
+<use href="#petal" transform="translate(-41.0 -27.4) rotate(51.1) scale(1.059)" stroke="url(#glass)" stroke-opacity="0.94" stroke-width="1.55" fill="url(#depth)" fill-opacity="0.07"/>
+<use href="#petal" transform="translate(-41.5 -30.3) rotate(52.6) scale(1.057)" stroke="url(#glass)" stroke-opacity="0.95" stroke-width="1.55" fill="url(#depth)" fill-opacity="0.07"/>
+<use href="#petal" transform="translate(-41.8 -33.1) rotate(54.1) scale(1.055)" stroke="url(#glass)" stroke-opacity="0.96" stroke-width="1.55" fill="url(#depth)" fill-opacity="0.07"/>
+<use href="#petal" transform="translate(-42.0 -35.8) rotate(55.6) scale(1.052)" stroke="url(#glass)" stroke-opacity="0.97" stroke-width="1.55" fill="url(#depth)" fill-opacity="0.07"/>
+<use href="#petal" transform="translate(-42.0 -38.3) rotate(57.1) scale(1.049)" stroke="url(#glass)" stroke-opacity="0.97" stroke-width="1.55" fill="url(#depth)" fill-opacity="0.08"/>
+<use href="#petal" transform="translate(-41.8 -40.7) rotate(58.6) scale(1.045)" stroke="url(#glass)" stroke-opacity="0.96" stroke-width="1.55" fill="url(#depth)" fill-opacity="0.08"/>
+<use href="#petal" transform="translate(-41.4 -43.0) rotate(60.1) scale(1.041)" stroke="url(#glass)" stroke-opacity="0.95" stroke-width="1.55" fill="url(#depth)" fill-opacity="0.08"/>
+<use href="#petal" transform="translate(-40.8 -45.1) rotate(61.7) scale(1.037)" stroke="url(#glass)" stroke-opacity="0.93" stroke-width="1.55" fill="url(#depth)" fill-opacity="0.08"/>
+<use href="#petal" transform="translate(-40.1 -47.1) rotate(63.2) scale(1.033)" stroke="url(#glass)" stroke-opacity="0.91" stroke-width="1.55" fill="url(#depth)" fill-opacity="0.09"/>
+<use href="#petal" transform="translate(-39.2 -48.9) rotate(64.7) scale(1.028)" stroke="url(#glass)" stroke-opacity="0.88" stroke-width="1.55" fill="url(#depth)" fill-opacity="0.09"/>
+<use href="#petal" transform="translate(-38.1 -50.5) rotate(66.2) scale(1.023)" stroke="url(#glass)" stroke-opacity="0.85" stroke-width="1.55" fill="url(#depth)" fill-opacity="0.09"/>
+<use href="#petal" transform="translate(-36.9 -52.0) rotate(67.7) scale(1.017)" stroke="url(#glass)" stroke-opacity="0.81" stroke-width="1.55" fill="url(#depth)" fill-opacity="0.10"/>
+<use href="#petal" transform="translate(-35.5 -53.3) rotate(69.2) scale(1.011)" stroke="url(#glass)" stroke-opacity="0.78" stroke-width="1.55" fill="url(#depth)" fill-opacity="0.10"/>
+<use href="#petal" transform="translate(-34.0 -54.4) rotate(70.7) scale(1.005)" stroke="url(#glass)" stroke-opacity="0.74" stroke-width="1.55" fill="url(#depth)" fill-opacity="0.10"/>
+<use href="#petal" transform="translate(-32.3 -55.3) rotate(72.2) scale(0.999)" stroke="url(#glass)" stroke-opacity="0.70" stroke-width="1.55" fill="url(#depth)" fill-opacity="0.11"/>
+<use href="#petal" transform="translate(-30.5 -56.0) rotate(73.8) scale(0.993)" stroke="url(#glass)" stroke-opacity="0.67" stroke-width="1.55" fill="url(#depth)" fill-opacity="0.11"/>
+<use href="#petal" transform="translate(-28.5 -56.5) rotate(75.3) scale(0.986)" stroke="url(#glass)" stroke-opacity="0.63" stroke-width="1.55" fill="url(#depth)" fill-opacity="0.11"/>
+<use href="#petal" transform="translate(-26.5 -56.9) rotate(76.8) scale(0.980)" stroke="url(#glass)" stroke-opacity="0.60" stroke-width="1.55" fill="url(#depth)" fill-opacity="0.11"/>
+<use href="#petal" transform="translate(-24.3 -57.0) rotate(78.3) scale(0.973)" stroke="url(#glass)" stroke-opacity="0.57" stroke-width="1.55" fill="url(#depth)" fill-opacity="0.12"/>
+<use href="#petal" transform="translate(-22.0 -56.9) rotate(79.8) scale(0.966)" stroke="url(#glass)" stroke-opacity="0.55" stroke-width="1.55" fill="url(#depth)" fill-opacity="0.12"/>
+<use href="#petal" transform="translate(-19.7 -56.7) rotate(81.3) scale(0.959)" stroke="url(#glass)" stroke-opacity="0.53" stroke-width="1.55" fill="url(#depth)" fill-opacity="0.12"/>
+<use href="#petal" transform="translate(-17.2 -56.2) rotate(82.8) scale(0.952)" stroke="url(#glass)" stroke-opacity="0.52" stroke-width="1.55" fill="url(#depth)" fill-opacity="0.12"/>
+<use href="#petal" transform="translate(-14.7 -55.6) rotate(84.3) scale(0.945)" stroke="url(#glass)" stroke-opacity="0.51" stroke-width="1.55" fill="url(#depth)" fill-opacity="0.12"/>
+<use href="#petal" transform="translate(-12.1 -54.7) rotate(85.8) scale(0.938)" stroke="url(#glass)" stroke-opacity="0.51" stroke-width="1.55" fill="url(#depth)" fill-opacity="0.12"/>
+<use href="#petal" transform="translate(-9.5 -53.7) rotate(87.4) scale(0.931)" stroke="url(#glass)" stroke-opacity="0.52" stroke-width="1.55" fill="url(#depth)" fill-opacity="0.12"/>
+<use href="#petal" transform="translate(-6.8 -52.5) rotate(88.9) scale(0.924)" stroke="url(#glass)" stroke-opacity="0.53" stroke-width="1.55" fill="url(#depth)" fill-opacity="0.12"/>
+<use href="#petal" transform="translate(-4.1 -51.1) rotate(90.4) scale(0.917)" stroke="url(#glass)" stroke-opacity="0.54" stroke-width="1.55" fill="url(#depth)" fill-opacity="0.12"/>
+<use href="#petal" transform="translate(-1.4 -49.5) rotate(91.9) scale(0.911)" stroke="url(#glass)" stroke-opacity="0.56" stroke-width="1.55" fill="url(#depth)" fill-opacity="0.12"/>
+<use href="#petal" transform="translate(1.4 -47.8) rotate(93.4) scale(0.904)" stroke="url(#glass)" stroke-opacity="0.59" stroke-width="1.55" fill="url(#depth)" fill-opacity="0.12"/>
+<use href="#petal" transform="translate(4.1 -45.9) rotate(94.9) scale(0.898)" stroke="url(#glass)" stroke-opacity="0.62" stroke-width="1.55" fill="url(#depth)" fill-opacity="0.12"/>
+<use href="#petal" transform="translate(6.8 -43.8) rotate(96.4) scale(0.892)" stroke="url(#glass)" stroke-opacity="0.65" stroke-width="1.55" fill="url(#depth)" fill-opacity="0.12"/>
+<use href="#petal" transform="translate(9.5 -41.6) rotate(97.9) scale(0.886)" stroke="url(#glass)" stroke-opacity="0.69" stroke-width="1.55" fill="url(#depth)" fill-opacity="0.12"/>
+<use href="#petal" transform="translate(12.1 -39.2) rotate(99.5) scale(0.880)" stroke="url(#glass)" stroke-opacity="0.73" stroke-width="1.55" fill="url(#depth)" fill-opacity="0.12"/>
+<use href="#petal" transform="translate(14.7 -36.8) rotate(101.0) scale(0.875)" stroke="url(#glass)" stroke-opacity="0.76" stroke-width="1.55" fill="url(#depth)" fill-opacity="0.12"/>
+<use href="#petal" transform="translate(17.2 -34.1) rotate(102.5) scale(0.870)" stroke="url(#glass)" stroke-opacity="0.80" stroke-width="1.55" fill="url(#depth)" fill-opacity="0.12"/>
+<use href="#petal" transform="translate(19.7 -31.4) rotate(104.0) scale(0.865)" stroke="url(#glass)" stroke-opacity="0.84" stroke-width="1.55" fill="url(#depth)" fill-opacity="0.12"/>
+</g></svg>

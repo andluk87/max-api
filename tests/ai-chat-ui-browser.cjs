@@ -128,11 +128,23 @@ const path=require('node:path');
   await page.evaluate(()=>manageAccount('reader','Тест'));
   await tab.waitFor({state:'hidden'});
   assert.equal(await input.inputValue(),'');
-  messages=[{role:'assistant',content:'Личная история',created:1700000000}];
+  const longText='**тест**'.repeat(5000);
+  messages=[{role:'assistant',content:longText,created:1700000000},
+    {role:'user',content:'**Мой текст**',created:1700000001},
+    {role:'assistant',content:'Личная история\n```python\ndef hello():\n    return "<script>"\n```',created:1700000002}];
   page.once('dialog',dialog=>dialog.accept());
   await page.evaluate(()=>manageAccount('admin','Администратор'));
   await tab.click();
   await answer.filter({hasText:'Личная история'}).waitFor();
+  const restored=answer.last();
+  assert.equal(await restored.locator('.ai-code-label').textContent(),'Python');
+  assert.equal(await restored.locator('.ai-token-keyword').first().textContent(),'def');
+  assert.equal(await restored.locator('.ai-token-string').textContent(),'"<script>"');
+  assert.equal(await restored.locator('script').count(),0);
+  assert.equal(await log.locator('[data-role=user] .ai-chat-text').last().textContent(),'**Мой текст**');
+  assert.equal(await log.locator('[data-role=user] strong').count(),0);
+  assert.equal(await log.locator('.ai-chat-text').first().textContent(),longText);
+  assert.equal(await log.locator('strong').count(),0);
   allowed=false;
   await page.evaluate(()=>refresh());
   await tab.waitFor({state:'hidden'});

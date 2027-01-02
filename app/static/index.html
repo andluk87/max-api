@@ -1,14 +1,17 @@
 <!doctype html>
-<html lang="ru" data-bs-theme="light" data-palette="iris"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content"><link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2036%2036%22%3E%3Crect%20width%3D%2236%22%20height%3D%2236%22%20rx%3D%2210%22%20fill%3D%22%236853ef%22/%3E%3Cpath%20d%3D%22M7%2025%2010%2011l8%2012%208-12%203%2014%22%20stroke%3D%22white%22%20fill%3D%22none%22%20stroke-width%3D%224%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22/%3E%3C/svg%3E">
-  <title>MAX Account API</title><script src="/ui/theme.js"></script><link rel="stylesheet" href="/ui/bootstrap.min.css"><link rel="stylesheet" href="/ui/style.css"><script defer src="/ui/schedule.js"></script><script defer src="/ui/rich.js"></script><script defer src="/ui/relays.js"></script><script defer src="/ui/admin.js"></script><script defer src="/ui/news.js"></script><script defer src="/ui/ai-chat.js"></script><script defer src="/ui/app.js"></script></head>
+<html lang="ru" data-bs-theme="light" data-palette="iris"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content"><link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2036%2036%22%3E%3Crect%20width%3D%2236%22%20height%3D%2236%22%20rx%3D%2210%22%20fill%3D%22%23161619%22/%3E%3Cpath%20d%3D%22M7%2025%2010%2011l8%2012%208-12%203%2014%22%20stroke%3D%22white%22%20fill%3D%22none%22%20stroke-width%3D%224%22%20stroke-linejoin%3D%22round%22%20stroke-linecap%3D%22round%22/%3E%3C/svg%3E">
+  <title>MAX Account API</title><script src="/ui/theme.js"></script><link rel="stylesheet" href="/ui/bootstrap.min.css"><link rel="stylesheet" href="/ui/style.css"><script defer src="/ui/schedule.js"></script><script defer src="/ui/rich.js"></script><script defer src="/ui/relays.js"></script><script defer src="/ui/admin.js"></script><script defer src="/ui/news.js"></script><script defer src="/ui/ai-chat.js"></script><script defer src="/ui/overview.js"></script><script defer src="/ui/app.js"></script></head>
 <body class="locked">
 <div id="loginview">
-  <div class="login-top"><span class="brand"><span class="mark" aria-hidden="true"><svg viewBox="0 0 36 36" fill="none"><path d="M5 25.5 9 10l9 13 9-13 4 15.5" stroke="white" stroke-width="5.3" stroke-linejoin="round" stroke-linecap="round"/></svg></span><b>MAX</b> Account<span class="brand-api">API</span></span><button class="icon-button mode-toggle" id="login-theme" type="button" aria-label="Сменить режим оформления"><svg class="icon i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.4 14A9.6 9.6 0 0 1 10 2.6 9.6 9.6 0 1 0 21.4 14Z"/></svg><svg class="icon i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0ZM12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button></div>
+  <div class="login-top"><span class="brand"><span class="mark" aria-hidden="true"><svg viewBox="0 0 36 36" fill="none"><path d="M5.5 25 10 11l8 13 8-13 4.5 14" stroke="white" stroke-width="5.3" stroke-linejoin="round" stroke-linecap="round"/></svg></span><b>MAX</b> Account</span><button class="icon-button mode-toggle" id="login-theme" type="button" aria-label="Сменить режим оформления"><svg class="icon i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.4 14A9.6 9.6 0 0 1 10 2.6 9.6 9.6 0 1 0 21.4 14Z"/></svg><svg class="icon i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0ZM12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg></button></div>
   <div class="login-layout">
-    <img class="login-scene" src="/ui/login-scene.svg" alt="" width="640" height="554">
+    <div class="login-art" aria-hidden="true">
+      <div class="orbit"><i></i><i></i><i></i></div>
+      <img class="login-scene" src="/ui/login-scene.svg" alt="" width="640" height="640">
+    </div>
     <section id="loginbox" aria-labelledby="welcome">
       <h1 id="welcome">Вход в панель</h1>
-      <p>Используйте личный ключ доступа</p>
+      <p>Введите личный ключ доступа к MAX Account.</p>
       <form id="loginform">
         <div class="field-title"><label for="key">Ключ доступа</label><button type="button" id="help-key" aria-controls="key-guide" aria-expanded="false">Где взять ключ?</button></div>
         <div id="key-guide" hidden>Запросите личный ключ у администратора. Если вы администратор, используйте <code>API_KEY</code> из файла <code>.env</code> на сервере.</div>
@@ -19,33 +22,41 @@
       <div class="login-privacy"><svg class="icon i-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5 20 6v5c0 5-3 8-8 10.5C7 19 4 16 4 11V6zM8.8 12l2.2 2.1 4.4-4.6"/></svg><span>Ключ хранится только в памяти этой вкладки</span></div>
     </section>
   </div>
-  <div class="login-version">MAX Account API <span>v1.14.5</span></div>
+  <div class="login-version">MAX Account API <span>v1.14.6</span></div>
 </div>
 <main id="workspace" hidden>
+  <dialog id="finder" aria-label="Поиск по разделам">
+    <div class="finder-input"><svg class="icon i-find" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5"/></svg><input type="search" id="find-text" aria-label="Поиск по разделам" placeholder="Найти раздел…" autocomplete="off" autofocus><button class="secondary" id="close-finder" type="button" aria-label="Закрыть поиск">Esc</button></div>
+    <div id="find-items"></div>
+  </dialog>
   <div class="sidebar">
-    <span class="brand"><span class="mark" aria-hidden="true"><svg viewBox="0 0 36 36" fill="none"><path d="M5 25.5 9 10l9 13 9-13 4 15.5" stroke="white" stroke-width="5.3" stroke-linejoin="round" stroke-linecap="round"/></svg></span><b>MAX</b> Account<span class="brand-api">API</span></span>
-    <nav class="tabs" role="tablist" aria-label="Разделы панели">
-<span class="nav-group" aria-hidden="true">Рабочее пространство</span>
-<button role="tab" id="tab-connect" aria-controls="panel-connect" aria-selected="true" data-tab="connect"><svg class="icon i-connect" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.5 13.5a5 5 0 0 0 7.1.1l3-3a5 5 0 0 0-7.1-7.1l-1.6 1.6M13.5 10.5a5 5 0 0 0-7.1-.1l-3 3a5 5 0 0 0 7.1 7.1l1.6-1.6"/></svg><span>Подключение</span></button>
+    <span class="brand"><span class="mark" aria-hidden="true"><svg viewBox="0 0 36 36" fill="none"><path d="M5.5 25 10 11l8 13 8-13 4.5 14" stroke="white" stroke-width="5.3" stroke-linejoin="round" stroke-linecap="round"/></svg></span><b>MAX</b> Account</span>
+    <button id="nav-search" aria-haspopup="dialog" type="button" aria-label="Найти раздел"><svg class="icon i-find" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 0 1 15 0ZM16 16l5 5"/></svg><span>Найти раздел</span><kbd>Ctrl K</kbd></button>
+    <nav id="navigation" class="tabs" role="tablist" aria-label="Разделы панели">
+<span class="nav-group" aria-hidden="true">Рабочая область</span>
+<button role="tab" id="tab-connect" aria-controls="panel-connect" aria-selected="true" data-tab="connect"><svg class="icon i-tiles" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4a1 1 0 0 1 1-1h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1ZM14 4q0-1 1-1h5q1 0 1 1v5q0 1-1 1h-5q-1 0-1-1ZM3 15q0-1 1-1h5q1 0 1 1v5q0 1-1 1H4q-1 0-1-1ZM14 15q0-1 1-1h5q1 0 1 1v5q0 1-1 1h-5q-1 0-1-1Z"/></svg><span>Обзор</span></button>
 <button role="tab" id="tab-editor" aria-controls="panel-editor" aria-selected="false" tabindex="-1" data-tab="editor"><svg class="icon i-editor" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8M11 16l-3 .5.5-3L18.9 3.1a2.1 2.1 0 0 1 3 3zM16.5 5.5l3 3"/></svg><span>Редактор</span></button>
 <button role="tab" id="tab-saved" aria-controls="panel-saved" aria-selected="false" tabindex="-1" data-tab="saved"><svg class="icon i-saved" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3.5h14A2.5 2.5 0 0 1 21.5 6v10A2.5 2.5 0 0 1 19 18.5h-9L5 22v-3.5A2.5 2.5 0 0 1 2.5 16V6A2.5 2.5 0 0 1 5 3.5ZM7.5 9h9m-9 4h6"/></svg><span>Сообщения</span></button>
 <button role="tab" id="tab-favorites" aria-controls="panel-favorites" aria-selected="false" tabindex="-1" data-tab="favorites"><svg class="icon i-favorites" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.7l3 6 6.7 1-4.9 4.7 1.2 6.7-6-3.2-6 3.2 1.2-6.7-4.9-4.7 6.7-1z"/></svg><span>Избранное</span></button>
 <button role="tab" id="tab-queue" aria-controls="panel-queue" aria-selected="false" tabindex="-1" data-tab="queue"><svg class="icon i-queue" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.5 12a9.5 9.5 0 1 0-19 0 9.5 9.5 0 1 0 19 0ZM12 6.8V12l3.4 2.3"/></svg><span>Очередь</span></button>
 <button role="tab" id="tab-events" aria-controls="panel-events" aria-selected="false" tabindex="-1" data-tab="events"><svg class="icon i-events" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 13h5l2 3h4l2-3h5M3 13l3-8h12l3 8v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>Входящие</span></button>
 <button role="tab" id="tab-relays" aria-controls="panel-relays" aria-selected="false" tabindex="-1" data-tab="relays"><svg class="icon i-relays" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h17m-4-4 4 4-4 4M21 17H4m4-4-4 4 4 4"/></svg><span>Пересылки</span></button>
-<span class="nav-group" aria-hidden="true">Искусственный интеллект</span>
+<span class="nav-group" aria-hidden="true">Инструменты ИИ</span>
 <button role="tab" id="tab-ai-chat" aria-controls="panel-ai-chat" aria-selected="false" tabindex="-1" data-tab="ai-chat" hidden><svg class="icon i-ai-chat" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3c1.1 6.7 2.1 7.7 8.5 9-6.4 1.3-7.4 2.3-8.5 9-1.1-6.7-2.1-7.7-8.5-9 6.4-1.3 7.4-2.3 8.5-9ZM19 2v6m-3-3h6m-3 12v4m-2-2h4"/></svg><span>Чат с ИИ</span></button>
-<button role="tab" id="tab-news" aria-controls="panel-news" aria-selected="false" tabindex="-1" data-tab="news" hidden><svg class="icon i-news" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20H5a3 3 0 0 1-3-3V5a1 1 0 0 1 1-1h13a1 1 0 0 1 1 1v12a2.5 2.5 0 1 0 5 0V8h-5M6 8h7M6 12h7M6 16h4"/></svg><span>ИИ-парсер новостей</span></button>
+<button role="tab" id="tab-news" data-short="Новости" aria-label="ИИ-парсер новостей" aria-controls="panel-news" aria-selected="false" tabindex="-1" data-tab="news" hidden><svg class="icon i-news" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20H5a3 3 0 0 1-3-3V5a1 1 0 0 1 1-1h13a1 1 0 0 1 1 1v12a2.5 2.5 0 1 0 5 0V8h-5M6 8h7M6 12h7M6 16h4"/></svg><span>ИИ-парсер новостей</span></button>
 <span class="nav-group" aria-hidden="true">Система</span>
 <button role="tab" id="tab-logs" aria-controls="panel-logs" aria-selected="false" tabindex="-1" data-tab="logs"><svg class="icon i-logs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM8 8h8m-8 4h8m-8 4h4"/></svg><span>Логи</span></button>
-<button role="tab" id="tab-admin" aria-controls="panel-admin" aria-selected="false" tabindex="-1" data-tab="admin" hidden><svg class="icon i-admin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 8a4.2 4.2 0 1 1-8.4 0 4.2 4.2 0 1 1 8.4 0ZM2 20c0-4 3.6-6 7.8-6s7.8 2 7.8 6M17 4.3a4 4 0 0 1 0 7.4m1.7 3.1c2.1 1 3.3 2.5 3.3 5.2"/></svg><span>Администратор</span></button>
+<button role="tab" id="tab-admin" data-short="Админ" aria-label="Администратор" aria-controls="panel-admin" aria-selected="false" tabindex="-1" data-tab="admin" hidden><svg class="icon i-admin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 8a4.2 4.2 0 1 1-8.4 0 4.2 4.2 0 1 1 8.4 0ZM2 20c0-4 3.6-6 7.8-6s7.8 2 7.8 6M17 4.3a4 4 0 0 1 0 7.4m1.7 3.1c2.1 1 3.3 2.5 3.3 5.2"/></svg><span>Администратор</span></button>
     </nav>
-    <div class="side-foot"><a href="/openapi.json" target="_blank" rel="noopener">Схема HTTP API <svg class="icon i-exit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M8 6h10v10"/></svg></a><span>v1.14.5</span></div>
+    <button id="more-tabs" aria-haspopup="dialog" type="button"><svg class="icon i-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>Ещё</button>
+    <div class="side-foot"><a href="/openapi.json" target="_blank" rel="noopener">Схема HTTP API <svg class="icon i-exit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M8 6h10v10"/></svg></a><span>v1.14.6</span></div>
   </div>
   <div class="main-area">
     <header class="topbar">
-      <h1 id="page-title">Подключение</h1>
-      <div class="mobile-brand"><span class="brand"><span class="mark" aria-hidden="true"><svg viewBox="0 0 36 36" fill="none"><path d="M5 25.5 9 10l9 13 9-13 4 15.5" stroke="white" stroke-width="5.3" stroke-linejoin="round" stroke-linecap="round"/></svg></span><b>MAX</b> Account<span class="brand-api">API</span></span></div>
+      <button class="icon-button" id="toggle-rail" type="button" aria-controls="navigation" aria-expanded="true" aria-label="Свернуть меню" title="Свернуть меню"><svg class="icon i-rail" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V6q0-2 2-2ZM9 4v16"/></svg></button>
+      <span class="breadcrumb-space">MAX Account <svg class="icon i-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></span>
+      <div class="page-location"><h1 id="page-title">Обзор</h1><small id="mobile-account"></small></div>
+      <div class="mobile-brand"><span class="brand"><span class="mark" aria-hidden="true"><svg viewBox="0 0 36 36" fill="none"><path d="M5.5 25 10 11l8 13 8-13 4.5 14" stroke="white" stroke-width="5.3" stroke-linejoin="round" stroke-linecap="round"/></svg></span><b>MAX</b> Account</span></div>
       <span id="status">Не подключён</span>
       <div class="appearance">
         <button class="icon-button" id="appearance-toggle" aria-label="Оформление" title="Оформление" aria-expanded="false" aria-controls="appearance-menu"><svg class="icon i-palette" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.8a9.2 9.2 0 1 0 .1 18.4c1.6-.3 2.1-1.5 1.2-3-1.1-2.1-.2-3.7 2.4-3.7h2.5c2.3 0 3.3-1.5 3.1-3.6C20.8 5.5 16.8 2.8 12 2.8ZM7 11h.2M10.5 7.5h.2M15.5 8.5h.2"/></svg></button>
@@ -60,9 +71,14 @@
     </header>
     <div class="work-content">
       <div id="panel-connect" role="tabpanel" aria-labelledby="tab-connect">
+        <div class="overview-heading">
+          <h2>Обзор</h2>
+          <span id="overview-date"><svg class="icon i-calendar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 5h12q3 0 3 3v10q0 3-3 3H6q-3 0-3-3V8q0-3 3-3ZM8 3v4M16 3v4M3 10h18"/></svg><span></span></span>
+        </div>
+        <div class="connection-wrap">
         <section class="connection">
           <div class="connection-copy">
-            <div class="service-icon"><svg class="icon i-connect" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.5 13.5a5 5 0 0 0 7.1.1l3-3a5 5 0 0 0-7.1-7.1l-1.6 1.6M13.5 10.5a5 5 0 0 0-7.1-.1l-3 3a5 5 0 0 0 7.1 7.1l1.6-1.6"/></svg></div>
+
             <h2 id="connection-title">Подключите MAX</h2>
             <p id="connection-copy">Получите QR-код, отсканируйте его в приложении MAX и подтвердите вход на новом устройстве.</p>
             <form id="passwordForm" hidden>
@@ -70,22 +86,50 @@
               <div class="row"><input id="password" type="password" autocomplete="off" required><button>Подтвердить</button></div>
             </form>
             <button type="button" id="start"><svg class="icon i-qr" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM21 14v4m-7 3h3m4 0h-.1M6.5 6.5h.1m11 0h.1m-11 11h.1"/></svg><span>Получить QR-код</span></button>
+            <button type="button" id="session-toggle" aria-expanded="false" aria-controls="session-pop" hidden>Управление сессией <svg class="icon i-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
           </div>
           <div id="qrbox">
-            <img class="connection-illustration" src="/ui/login-scene.svg" alt="" width="640" height="554">
+
             <img id="qr" alt="QR-код для входа в MAX" hidden>
             <span id="qrtext"></span>
           </div>
         </section>
-        <section class="session-bar">
-          <div><h3>Сессия MAX</h3><small>Сохранится после перезапуска. При отключении можно вернуться без повторного входа.</small></div>
+        <button id="session-more" type="button" aria-label="Управление сессией MAX" title="Управление сессией MAX" aria-expanded="false" aria-controls="session-pop"><svg class="icon i-dots" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12a.75.75 0 1 0 1.5 0 .75.75 0 0 0-1.5 0Zm6.25 0a.75.75 0 1 0 1.5 0 .75.75 0 0 0-1.5 0Zm6.25 0a.75.75 0 1 0 1.5 0 .75.75 0 0 0-1.5 0Z"/></svg></button>
+        <section class="session-bar" id="session-pop" hidden>
+          <div><h3>Сессия MAX</h3><small>После отключения можно вернуться без повторного входа. Если завершить сессию, понадобится новый QR-код.</small></div>
           <div class="row"><button id="stop" class="secondary">Отключить</button><button id="end-session" class="danger">Завершить сессию</button></div>
         </section>
-        <div class="quick-actions" aria-label="Быстрые действия">
-          <h2>Быстрые действия</h2>
-          <button type="button" data-open="editor"><span class="quick-icon"><svg class="icon i-editor" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8M11 16l-3 .5.5-3L18.9 3.1a2.1 2.1 0 0 1 3 3zM16.5 5.5l3 3"/></svg></span><span>Создать сообщение</span><svg class="icon i-exit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M8 6h10v10"/></svg></button>
-          <button type="button" data-open="relays"><span class="quick-icon"><svg class="icon i-relays" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h17m-4-4 4 4-4 4M21 17H4m4-4-4 4 4 4"/></svg></span><span>Настроить пересылку</span><svg class="icon i-exit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M8 6h10v10"/></svg></button>
-          <button type="button" data-open="ai-chat" hidden><span class="quick-icon"><svg class="icon i-ai-chat" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3c1.1 6.7 2.1 7.7 8.5 9-6.4 1.3-7.4 2.3-8.5 9-1.1-6.7-2.1-7.7-8.5-9 6.4-1.3 7.4-2.3 8.5-9ZM19 2v6m-3-3h6m-3 12v4m-2-2h4"/></svg></span><span>Открыть чат с ИИ</span><svg class="icon i-exit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M8 6h10v10"/></svg></button>
+        </div>
+        <div class="metrics" aria-label="Показатели аккаунта">
+          <button type="button" data-jump="saved"><span><svg class="icon i-saved" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3.5h14A2.5 2.5 0 0 1 21.5 6v10A2.5 2.5 0 0 1 19 18.5h-9L5 22v-3.5A2.5 2.5 0 0 1 2.5 16V6A2.5 2.5 0 0 1 5 3.5ZM7.5 9h9m-9 4h6"/></svg>Сообщения</span><b data-metric="saved">—</b><svg class="icon i-exit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M8 6h10v10"/></svg></button>
+          <button type="button" data-jump="favorites"><span><svg class="icon i-favorites" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.7l3 6 6.7 1-4.9 4.7 1.2 6.7-6-3.2-6 3.2 1.2-6.7-4.9-4.7 6.7-1z"/></svg>Избранные чаты</span><b data-metric="favorites">—</b><svg class="icon i-exit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M8 6h10v10"/></svg></button>
+          <button type="button" data-jump="relays"><span><svg class="icon i-relays" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h17m-4-4 4 4-4 4M21 17H4m4-4-4 4 4 4"/></svg>Пересылки</span><b data-metric="relays">—</b><svg class="icon i-exit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M8 6h10v10"/></svg></button>
+          <button type="button" data-jump="queue"><span><svg class="icon i-queue" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.5 12a9.5 9.5 0 1 0-19 0 9.5 9.5 0 1 0 19 0ZM12 6.8V12l3.4 2.3"/></svg>В очереди</span><b data-metric="pending">—</b><svg class="icon i-exit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18 18 6M8 6h10v10"/></svg></button>
+        </div>
+        <div class="dashboard">
+          <section class="activity" aria-labelledby="activity-title">
+            <div class="activity-heading"><h3 id="activity-title">Активность</h3>
+              <select id="overview-period" aria-label="Период активности"><option value="7">7 дней</option><option value="30">30 дней</option></select>
+            </div>
+            <div class="chart-fields" role="group" aria-label="Показать на графике">
+              <button type="button" data-plot="incoming" aria-pressed="true">Входящие <b>—</b></button>
+              <button type="button" data-plot="delivered" aria-pressed="true">Рассылки <b>—</b></button>
+              <button type="button" data-plot="forwarded" aria-pressed="true">Пересылки <b>—</b></button>
+            </div>
+            <div class="trend">
+              <svg id="trend-chart" role="img" aria-label="Активность по дням" viewBox="0 0 640 200" preserveAspectRatio="none"></svg>
+              <div id="plot-state" role="status">Загружаем данные…</div>
+              <output id="plot-tip" hidden></output>
+              <button id="retry-stats" class="secondary" type="button" hidden>Обновить</button>
+            </div>
+            <small class="time-note">По времени Анадыря · Пересылки по дате задания</small>
+          </section>
+          <section class="quick-actions" aria-label="Быстрые действия">
+            <h3>Быстрые действия</h3>
+            <button type="button" data-open="editor"><span class="quick-icon"><svg class="icon i-editor" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8M11 16l-3 .5.5-3L18.9 3.1a2.1 2.1 0 0 1 3 3zM16.5 5.5l3 3"/></svg></span><span>Создать сообщение<small>Текст, фото и расписание</small></span><svg class="icon i-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+            <button type="button" data-open="relays"><span class="quick-icon"><svg class="icon i-relays" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h17m-4-4 4 4-4 4M21 17H4m4-4-4 4 4 4"/></svg></span><span>Настроить пересылку<small>Источники и получатели</small></span><svg class="icon i-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+            <button type="button" data-open="ai-chat" hidden><span class="quick-icon"><svg class="icon i-ai-chat" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3c1.1 6.7 2.1 7.7 8.5 9-6.4 1.3-7.4 2.3-8.5 9-1.1-6.7-2.1-7.7-8.5-9 6.4-1.3 7.4-2.3 8.5-9ZM19 2v6m-3-3h6m-3 12v4m-2-2h4"/></svg></span><span>Открыть чат с ИИ<small>Локальный помощник</small></span><svg class="icon i-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+          </section>
         </div>
       </div>
 <div id="panel-editor" role="tabpanel" aria-labelledby="tab-editor" hidden>
@@ -179,56 +223,14 @@
     <div class="ai-chat-tools">
       <div class="ai-chat-heading">
         <span class="ai-mark"><svg class="icon i-ai-chat" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3c1.1 6.7 2.1 7.7 8.5 9-6.4 1.3-7.4 2.3-8.5 9-1.1-6.7-2.1-7.7-8.5-9 6.4-1.3 7.4-2.3 8.5-9ZM19 2v6m-3-3h6m-3 12v4m-2-2h4"/></svg></span>
-        <div><h2>Чат с ИИ</h2><small>Локально · Ollama</small></div>
+        <div><h2>Чат с ИИ</h2><small>Локальная модель · Ollama</small></div>
       </div>
       <button id="ai-chat-clear" type="button" class="secondary" title="Очистить чат" aria-label="Очистить чат" disabled><svg class="icon i-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3m-10 0 1 14a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1l1-14M10 10v7m4-7v7"/></svg><span>Очистить чат</span></button>
     </div>
     <div id="ai-chat-log" role="log" aria-label="История чата" tabindex="0" aria-relevant="additions">
       <div id="ai-chat-empty" hidden>
-        <svg class="ai-glass" viewBox="0 0 220 145" fill="none" aria-hidden="true">
-          <defs>
-            <linearGradient id="tint" x1="75" y1="27" x2="140" y2="118" gradientUnits="userSpaceOnUse">
-              <stop stop-color="#f9eeff"/><stop offset=".26" stop-color="#b6ceff"/><stop offset=".62" stop-color="#827aff"/><stop offset="1" stop-color="#d5cdff"/>
-            </linearGradient>
-            <radialGradient id="edge-shine" cx=".49" cy=".46" r=".55">
-              <stop stop-color="white" stop-opacity="0" offset=".65"/><stop stop-color="#e4edff" stop-opacity=".85" offset=".94"/><stop stop-color="white" stop-opacity="0" offset="1"/>
-            </radialGradient>
-            <linearGradient id="wave-a" x2=".95" y2=".35">
-              <stop stop-color="#efbdff"/><stop offset=".25" stop-color="#ad80ff"/><stop offset=".68" stop-color="#6341ed"/><stop offset="1" stop-color="#a88fff"/>
-            </linearGradient>
-            <linearGradient id="wave-b" x2=".7" y2=".9">
-              <stop stop-color="#b5faff"/><stop offset=".4" stop-color="#7197ff"/><stop offset=".75" stop-color="#5636e5"/><stop offset="1" stop-color="#aa59ff"/>
-            </linearGradient>
-            <linearGradient id="wave-c" x2=".55" y2="1">
-              <stop stop-color="#e5eeff"/><stop offset=".35" stop-color="#8cd6ff"/><stop offset=".82" stop-color="#8279ff"/><stop offset="1" stop-color="#f3cdff"/>
-            </linearGradient>
-            <clipPath id="globe"><circle cx="110" cy="68" r="52"/></clipPath>
-            <path id="glint" d="M0 -12Q1 -2 11 0Q1 2 0 12Q-1 2 -11 0Q-1 -2 0 -12"/>
-          </defs>
-          <g clip-path="url(#globe)">
-            <circle cx="110" cy="68" r="52" fill="url(#tint)"/>
-            <path d="M55 93C62 46 88 10 119 17C141 22 161 55 162 95L125 113Z" fill="url(#wave-b)"/>
-            <path d="M59 85C45 42 79 15 109 15C71 24 99 84 162 45L174 96L107 126Z" fill="url(#wave-a)"/>
-            <path d="M54 62C98 23 146 99 155 43C180 85 146 117 113 120C113 57 70 60 59 82Z" fill="url(#wave-c)"/>
-            <path d="M54 55C70 79 87 69 102 81C120 96 121 116 156 82C155 106 122 131 80 114L47 94Z" fill="url(#wave-b)"/>
-            <path d="M55 64C72 37 139 133 166 48C152 88 103 11 55 64Z" fill="url(#wave-a)"/>
-            <path d="M69 53C98 48 148 113 168 41C131 75 119 34 69 53Z" fill="url(#tint)" opacity=".8"/>
-            <circle cx="110" cy="68" r="52" fill="url(#edge-shine)"/>
-            <path d="M68 43C78 23 100 19 112 22" stroke="white" opacity=".8" stroke-linecap="round" stroke-width="2.1"/>
-          </g>
-          <use href="#glint" fill="#ad88ff" transform="translate(41 48) scale(.8)"/>
-          <use href="#glint" fill="#8988f8" transform="translate(177 83)"/>
-          <use href="#glint" fill="#b9a2ff" transform="translate(190 63) scale(.48)"/>
-          <circle cx="54" cy="108" r="3" fill="#a4bdff"/><circle cx="162" cy="27" r="2.5" fill="#ba93ff"/>
-        </svg>
+        <img class="ai-glass" alt="" src="/ui/login-scene.svg" width="640" height="640">
         <h3>Чем могу помочь?</h3>
-        <p>Задайте вопрос или выберите подсказку</p>
-        <div class="ai-chat-prompts">
-          <button type="button" class="ai-chat-example" data-prompt="Напиши короткий пост для канала на тему "><span><svg class="icon i-editor" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8M11 16l-3 .5.5-3L18.9 3.1a2.1 2.1 0 0 1 3 3zM16.5 5.5l3 3"/></svg></span>Написать пост</button>
-          <button type="button" class="ai-chat-example" data-prompt="Сократи текст до трёх предложений, сохрани имена, даты и числа."><span><svg class="icon i-shorten" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h11M4 18h7"/></svg></span>Сократить текст</button>
-          <button type="button" class="ai-chat-example" data-prompt="Исправь ошибки в тексте и кратко объясни правки."><span><svg class="icon i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg></span>Проверить текст</button>
-          <button type="button" class="ai-chat-example" data-prompt="Предложи пять разных идей для "><span><svg class="icon i-ai-chat" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3c1.1 6.7 2.1 7.7 8.5 9-6.4 1.3-7.4 2.3-8.5 9-1.1-6.7-2.1-7.7-8.5-9 6.4-1.3 7.4-2.3 8.5-9ZM19 2v6m-3-3h6m-3 12v4m-2-2h4"/></svg></span>Найти идеи</button>
-        </div>
       </div>
       <div id="ai-chat-messages"></div>
     </div>
@@ -238,7 +240,7 @@
         <button id="ai-chat-reload" type="button" class="secondary" hidden>Обновить</button>
       </div>
       <form id="ai-chat-form" autocomplete="off">
-        <textarea id="ai-chat-input" rows="2" maxlength="4000" required disabled aria-label="Сообщение для ИИ" placeholder="Напишите сообщение…" aria-describedby="ai-chat-shortcut" autocomplete="off"></textarea>
+        <textarea id="ai-chat-input" rows="2" maxlength="4000" required disabled aria-label="Сообщение для ИИ" placeholder="Спросите что-нибудь…" aria-describedby="ai-chat-shortcut" autocomplete="off"></textarea>
         <div class="ai-chat-actions">
           <div class="ai-model-selector">
             <svg class="icon i-bolt" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m13 2-10 12h8l-1 8 11-13h-9z"/></svg><svg class="icon i-brain" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6a3 3 0 0 0-6-.2A4.2 4.2 0 0 0 4 13a4 4 0 0 0 2 6 3.5 3.5 0 0 0 6-1.6zM12 6a3 3 0 0 1 6-.2 4.2 4.2 0 0 1 2 7.2 4 4 0 0 1-2 6 3.5 3.5 0 0 1-6-1.6zM12 10l-3-2m3 7 3-2M4 13l3-1m13 1-3-1"/></svg>
@@ -251,8 +253,14 @@
           <button id="ai-chat-stop" type="button" class="danger" hidden aria-label="Остановить" title="Остановить"><span></span></button>
         </div>
       </form>
+        <div class="ai-chat-prompts">
+          <button type="button" class="ai-chat-example" data-prompt="Напиши короткий пост для канала на тему "><span><svg class="icon i-editor" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 5H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8M11 16l-3 .5.5-3L18.9 3.1a2.1 2.1 0 0 1 3 3zM16.5 5.5l3 3"/></svg></span>Написать пост</button>
+          <button type="button" class="ai-chat-example" data-prompt="Сократи текст до трёх предложений, сохрани имена, даты и числа."><span><svg class="icon i-shorten" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h11M4 18h7"/></svg></span>Сократить текст</button>
+          <button type="button" class="ai-chat-example" data-prompt="Исправь ошибки в тексте и кратко объясни правки."><span><svg class="icon i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg></span>Проверить текст</button>
+          <button type="button" class="ai-chat-example" data-prompt="Предложи пять разных идей для "><span><svg class="icon i-ai-chat" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3c1.1 6.7 2.1 7.7 8.5 9-6.4 1.3-7.4 2.3-8.5 9-1.1-6.7-2.1-7.7-8.5-9 6.4-1.3 7.4-2.3 8.5-9ZM19 2v6m-3-3h6m-3 12v4m-2-2h4"/></svg></span>Найти идеи</button>
+        </div>
       <small id="ai-chat-mode-note" hidden>В режиме «Обдумать» ответ может занять несколько минут.</small>
-      <small class="ai-chat-note"><svg class="icon i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 10V7a4 4 0 1 1 8 0v3M5 10h14v11H5zM12 14v3"/></svg> На сервере хранятся последние 50 вопросов с ответами. Переписка не отправляется в MAX.</small>
+      <small class="ai-chat-note"><svg class="icon i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 10V7a4 4 0 1 1 8 0v3M5 10h14v11H5zM12 14v3"/></svg> Последние 50 вопросов и ответов хранятся на сервере. Чат не отправляет сообщения в MAX.</small>
     </div>
   </section>
 </div>

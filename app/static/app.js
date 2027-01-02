@@ -23,6 +23,7 @@ function account(name,role) {
     label.append(detail);
   }
   initial.textContent=(Array.from(name.trim())[0]||'М').toUpperCase();
+  $('mobile-account').textContent=managedUser==='admin'?'':name;
   initial.title=label.title=role===name?name:role+' · '+name;
 }
 
@@ -78,6 +79,8 @@ function connectionState(state){
   $('start').hidden=!['disconnected','error','qr_pending'].includes(state);
   $('start').querySelector('span').textContent=state==='qr_pending'?'Обновить QR-код':'Получить QR-код';
   $('qrbox').dataset.connected=String(state==='connected');
+  $('session-toggle').hidden=state!=='connected';
+  $('session-more').hidden=state==='connected';
 }
 async function api(path, method='GET', body, {signal,stream=false}={}) {
   const epoch=scopeEpoch;
@@ -119,6 +122,7 @@ function showTab(name,historyMode='push') {
   current.scrollIntoView?.({block:'nearest',inline:'nearest'});
   $('notice').hidden=true;
   if(key) {
+    OverviewUI.enter(name);
     const loader={saved:loadSaved,favorites:loadFavorites,queue:loadRuns,logs:()=>loadLogs(),events:loadInbox,relays:()=>RelayUI.load(),news:()=>NewsUI.load(),'ai-chat':()=>AIChatUI.load(),admin:()=>AdminUI.load()}[name];
     if(loader) loader().catch(e=>notice(e.message));
   }
@@ -128,6 +132,7 @@ window.addEventListener('hashchange',()=>{
   showTab(tabFromAddress(),'replace');
 });
 const tabs=[...document.querySelectorAll('[data-tab]')];
+OverviewUI.init({api,showTab,tabs});
 tabs.forEach(button=>{
   button.addEventListener('click',()=>showTab(button.dataset.tab));
   button.addEventListener('keydown',e=>{
@@ -216,6 +221,7 @@ action('loginform', async () => {
 action('start', async () => { await api('auth/start','POST'); await refresh(); });
 action('stop', async () => { await api('auth/stop','POST'); await refresh(); });
 action('end-session', async () => {
+  if(!confirm('Завершить сессию MAX? Для повторного входа потребуется QR-код.'))return;
   const result = await (await api('auth/logout','POST')).json();
   await refresh();
   notice(result.remote_revoked ? 'Сессия MAX завершена. Для входа потребуется QR.' : 'Локальная сессия удалена. Отзыв устройства в MAX не подтверждён; завершите его в приложении MAX.');

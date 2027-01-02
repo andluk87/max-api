@@ -12,6 +12,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field, field_validator, ValidationError
 
 from .service import Service
+from .overview import Overview
 from .uploads import PhotoUploadError
 from .diagnostics import emit, read as read_logs
 from typing import Literal
@@ -41,6 +42,7 @@ def create_app(service=None, api_key=None, run_scheduler=True, restore_session=T
         app.state.campaigns = Store(s.directory)
         app.state.engine = Engine(s, app.state.campaigns)
         app.state.relays = AutoRelays(s)
+        app.state.overview = Overview(s.directory)
         from .news import News
         app.state.news = News(s.directory, lambda: s)
         if run_scheduler and getattr(app.state, 'news_allowed', False):
@@ -62,7 +64,7 @@ def create_app(service=None, api_key=None, run_scheduler=True, restore_session=T
             await s.stop()
             s.db.close()
 
-    app = FastAPI(title='MAX User Account API', version='1.14.5', lifespan=lifespan, docs_url=None, redoc_url=None)
+    app = FastAPI(title='MAX User Account API', version='1.14.6', lifespan=lifespan, docs_url=None, redoc_url=None)
 
     async def auth(credentials: HTTPAuthorizationCredentials = Depends(bearer)):
         if credentials is None or not secrets.compare_digest(credentials.credentials.encode(), key.encode()):
@@ -104,7 +106,7 @@ def create_app(service=None, api_key=None, run_scheduler=True, restore_session=T
     @app.get('/ui/{name}', include_in_schema=False)
     async def assets(name: str):
         if name not in {'app.js', 'style.css', 'schedule.js', 'rich.js', 'relays.js', 'admin.js', 'news.js', 'theme.js', 'bootstrap.min.css', 'ai-chat.js', 'guest.js', 'guest.css',
-                        'login-scene.svg', 'onest-latin.woff2', 'onest-cyrillic.woff2'}:
+                        'aurora.svg', 'overview.js', 'login-scene.svg', 'onest-latin.woff2', 'onest-cyrillic.woff2'}:
             raise HTTPException(404)
         return FileResponse(Path(__file__).parent / 'static' / name)
 
@@ -119,6 +121,10 @@ def create_app(service=None, api_key=None, run_scheduler=True, restore_session=T
     @app.get('/api/status', dependencies=protected)
     async def status():
         return svc().status()
+
+    @app.get('/api/overview', dependencies=protected)
+    def overview(days: Literal['7', '30'] = '7'):
+        return app.state.overview.snapshot(int(days))
 
     @app.post('/api/auth/start', dependencies=protected)
     async def start():
