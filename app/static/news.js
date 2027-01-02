@@ -3,8 +3,9 @@ window.NewsUI=(()=>{
  let env,state,selected=null,dirty=false,view='feed',archiveItems=[],queuePreviewTarget=null;
  const edits=new Map(),$=id=>document.getElementById(id);
  const labels={new:'Новая',draft:'На проверке',queued:'В очереди',published:'Опубликована',error:'Ошибка',rejected:'Отклонена'};
- const fields={provider:'Сервис ИИ',yandex_folder_id:'Folder ID каталога Yandex Cloud',yandex_model:'Модель Яндекс',enabled:'Модуль включён',paused:'Приостановить отправку',source:'Страница новостей',interval:'Проверять каждые',automatic:'Режим публикации',length:'Длина пересказа, символов',rewrite_title:'Создавать новый заголовок',photos_allowed:'Разрешаю использовать фотографии источника',ollama:'Адрес Ollama',model:'Модель',hourly:'Отправок в час',daily:'Отправок в сутки',start_hour:'Публикация с часа',end_hour:'Публикация до часа',timezone:'Часовой пояс',excluded:'Исключить темы (через запятую)'};
- const groups=[['Основное',['enabled','paused','source','interval','automatic'],false],['Текст и фотографии',['length','rewrite_title','photos_allowed'],false],['Искусственный интеллект',['provider','ollama','model','yandex_folder_id','yandex_model'],false],['Лимиты, расписание и исключения',['hourly','daily','start_hour','end_hour','timezone','excluded'],true]];
+ const fields={provider:'Сервис ИИ',yandex_folder_id:'Folder ID каталога Yandex Cloud',yandex_model:'Модель Яндекс',enabled:'Модуль включён',paused:'Приостановить отправку',source:'Страница новостей',interval:'Проверять каждые',automatic:'Режим публикации',length:'Длина пересказа, символов',rewrite_title:'Создавать новый заголовок',photos_allowed:'Разрешаю использовать фотографии источника',ollama:'Адрес Ollama',model:'Модель',ollama_fast:'Быстрый пересказ',hourly:'Отправок в час',daily:'Отправок в сутки',start_hour:'Публикация с часа',end_hour:'Публикация до часа',timezone:'Часовой пояс',excluded:'Исключить темы (через запятую)'};
+ const groups=[['Основное',['enabled','paused','source','interval','automatic'],false],['Текст и фотографии',['length','rewrite_title','photos_allowed'],false],['Искусственный интеллект',['provider','ollama','model','ollama_fast','yandex_folder_id','yandex_model'],false],['Лимиты, расписание и исключения',['hourly','daily','start_hour','end_hour','timezone','excluded'],true]];
+ const defaults={provider:'ollama',ollama_fast:false,yandex_folder_id:'',yandex_model:'aliceai-llm'};
  function node(tag,text,cls){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;}
  function feedback(text,error=false){const box=$('news-feedback');box.textContent=text;box.hidden=!text;box.classList.toggle('news-error',error);}
  function action(label,fn,primary=false){const b=node('button',label,primary?'':'secondary');b.type='button';b.onclick=async()=>{b.disabled=true;b.setAttribute('aria-busy','true');const original=b.textContent;b.textContent='Подождите…';try{await fn();}catch(e){feedback(e.message,true);}finally{b.disabled=false;b.removeAttribute('aria-busy');b.textContent=original;}};return b;}
@@ -76,7 +77,7 @@ window.NewsUI=(()=>{
   }
   function syncDirty(){
    const current=formValues();
-   markDirty(!!secret.value||Object.keys(fields).some(k=>JSON.stringify(current[k])!==JSON.stringify(state.settings[k])));
+   markDirty(!!secret.value||Object.keys(fields).some(k=>JSON.stringify(current[k])!==JSON.stringify(state.settings[k]??defaults[k])));
   }
   async function withLock(fn){
    const controls=[provider,folder,model,secret,connect,save,remove,submit,$('news-yandex-setup')];
@@ -130,11 +131,14 @@ window.NewsUI=(()=>{
   if(dirty||$('news-yandex-connect')?.disabled)return;
   $('news-fields').replaceChildren();
   for(const [title,keys,fold] of groups){const box=node(fold?'details':'div',undefined,'news-setting-group');box.append(node(fold?'summary':'h3',title));const grid=node('div',undefined,'news-setting-grid');
-   for(const key of keys){const val=state.settings[key]??({provider:'ollama',yandex_folder_id:'',yandex_model:'aliceai-llm'}[key]??''),label=node('label',fields[key]);let input;
+   for(const key of keys){const val=state.settings[key]??defaults[key]??'',label=node('label',fields[key]);let input;
     if(key==='interval'||key==='automatic'||key==='provider'){input=node('select');const options=key==='provider'?[['ollama','Локально — Ollama'],['yandex','Облако — Алиса AI / YandexGPT']]:key==='interval'?[[15,'15 минут']]:[['false','Сначала проверять вручную'],['true','Публиковать автоматически']];options.forEach(([value,text])=>{const option=node('option',text);option.value=value;input.append(option);});input.value=String(val);}
     else{input=node('input');input.type=typeof val==='boolean'?'checkbox':typeof val==='number'?'number':key==='source'||key==='ollama'?'url':'text';if(input.type==='checkbox'){input.checked=val;label.className='checkline news-switch';}else input.value=Array.isArray(val)?val.join(', '):val;}
-    if(['ollama','model'].includes(key))label.dataset.newsProvider='ollama';if(['yandex_folder_id','yandex_model'].includes(key))label.dataset.newsProvider='yandex';if(key==='provider')input.onchange=updateAIFields;input.id='news-field-'+key;input.oninput=()=>markDirty(true);if(input.type==='checkbox')label.prepend(input);else label.append(input);grid.append(label);
+    if(key==='ollama_fast')input.setAttribute('aria-describedby','news-ollama-fast-hint');
+    if(['ollama','model','ollama_fast'].includes(key))label.dataset.newsProvider='ollama';if(['yandex_folder_id','yandex_model'].includes(key))label.dataset.newsProvider='yandex';if(key==='provider')input.onchange=updateAIFields;input.id='news-field-'+key;input.oninput=()=>markDirty(true);if(input.type==='checkbox')label.prepend(input);else label.append(input);grid.append(label);
    }box.append(grid);if(keys.includes('provider')){
+    const hint=node('p','В быстром режиме Ollama пересказывает новость в 2–3 предложениях, а длинные статьи читает по отрывкам. Модель остаётся в памяти до 30 минут.','news-hint');
+    hint.id='news-ollama-fast-hint';hint.dataset.newsProvider='ollama';box.append(hint);
     const check=action('Проверить ИИ',async()=>{if(dirty)throw Error('Сначала сохраните настройки');feedback('Проверяем выбранный сервис ИИ…');const r=await(await request('/ai')).json();feedback(r.message||'Доступные модели: '+(r.models.join(', ')||'модели не загружены'));});
     check.dataset.newsProvider='ollama';box.append(check);
    }$('news-fields').append(box);
