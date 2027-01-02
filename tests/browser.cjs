@@ -98,7 +98,7 @@ const assert=require('node:assert/strict'),path=require('node:path');
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
     await page.locator('#tab-saved').click();
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
-    page.once('dialog',d=>d.accept());await row.getByRole('button',{name:'Удалить',exact:true}).click();
+    page.once('dialog',d=>d.accept());await row.filter({hasText:title+' edited'}).getByRole('button',{name:'Удалить',exact:true}).click();
     await check(async()=>(await page.request.get(base+'/api/saved-messages/'+draft.id,{headers})).status()===404);
     await page.locator('#tab-favorites').click();await page.locator('#favoritelist').getByRole('button',{name:'Убрать'}).click();
     await check(async()=>(await read('/api/favorite-chats')).chats.length===0);

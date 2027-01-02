@@ -9,6 +9,11 @@
     root.dataset.palette=preferences.palette;
     root.dataset.bsTheme=preferences.mode==='auto'?(media?.matches?'dark':'light'):preferences.mode;
     document.querySelectorAll('[data-appearance]').forEach(el=>el.value=preferences[el.dataset.appearance]);
+    document.querySelectorAll('.mode-toggle').forEach(button=>{
+      const label=root.dataset.bsTheme==='dark'?'Включить дневной режим':'Включить ночной режим';
+      button.setAttribute('aria-label',label);
+      button.title=label;
+    });
     const label=document.getElementById('appearance-state');if(label)label.textContent=root.dataset.bsTheme==='dark'?'Ночной режим':'Дневной режим';
   }
   function save(){try{localStorage.setItem(key,JSON.stringify(preferences));}catch{}apply();}
@@ -28,6 +33,10 @@
   }
   document.addEventListener('DOMContentLoaded',()=>{
     decorate(document);apply();
+    document.querySelectorAll('.mode-toggle').forEach(button=>button.addEventListener('click',()=>{
+      preferences.mode=root.dataset.bsTheme==='dark'?'light':'dark';
+      save();
+    }));
     document.querySelectorAll('[data-appearance]').forEach(el=>el.addEventListener('change',()=>{const prop=el.dataset.appearance,values=prop==='mode'?modes:palettes;if(values.includes(el.value)){preferences[prop]=el.value;save();}}));
     new MutationObserver(records=>records.forEach(r=>r.addedNodes.forEach(decorate))).observe(document.body,{childList:true,subtree:true});
   },{once:true});

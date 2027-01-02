@@ -44,14 +44,14 @@ http {
         add_header Referrer-Policy "no-referrer" always;
         add_header X-Content-Type-Options nosniff always;
         add_header X-Frame-Options DENY always;
-        add_header Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'" always;
+        add_header Content-Security-Policy "default-src 'none'; script-src 'self'; font-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'" always;
 
         location / {
             return 404;
         }
 
         # Приглашение находится после # и обрабатывается в браузере.
-        location ~ "^/(chat|ui/(theme[.]js|bootstrap[.]min[.]css|style[.]css|guest[.]css|ai-chat[.]js|guest[.]js))$" {
+        location ~ "^/(chat|ui/(theme[.]js|bootstrap[.]min[.]css|style[.]css|guest[.]css|ai-chat[.]js|guest[.]js|onest-(latin|cyrillic)[.]woff2))$" {
             if ($request_uri != $uri) { return 404; }
             if ($request_method !~ "^(GET|HEAD)$") { return 405; }
             proxy_pass_request_body off;
@@ -105,8 +105,8 @@ if action == 'filter':
         sys.exit('Проверка изоляции не пройдена.')
     sys.exit(0)
 info = json.loads(call('/openapi.json'))['info']
-if info.get('title')!='MAX User Account API' or info.get('version')!='1.14.3':
-    sys.exit('Дождитесь установки MAX API 1.14.3.')
+if info.get('title')!='MAX User Account API' or info.get('version') not in ('1.14.3', '1.14.4'):
+    sys.exit('Дождитесь установки MAX API 1.14.3 или 1.14.4.')
 links = '/api/admin/chat-links'
 current = json.loads(call(links, auth=key))['links']
 if action == 'prepare':
@@ -136,8 +136,8 @@ def docker(*args, source=None, timeout=25):
 
 
 def backend():
-    if not Path('compose.yaml').is_file() or Path('VERSION').read_text().strip() != '1.14.3':
-        raise RuntimeError('Сначала завершите установку MAX API 1.14.3 в этой папке.')
+    if not Path('compose.yaml').is_file() or Path('VERSION').read_text().strip() not in ('1.14.3', '1.14.4'):
+        raise RuntimeError('Сначала завершите установку MAX API 1.14.3 или 1.14.4 в этой папке.')
     cmd = ['compose']
     for path in ('compose.yaml', 'compose.news.yaml', 'compose.build-network.yaml', 'compose.host-network.yaml'):
         if Path(path).is_file():

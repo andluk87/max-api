@@ -14,7 +14,9 @@ window.AIChatUI=(()=>{
     const sending=active?.kind==='send', waiting=sending || busy || active?.kind==='stop';
     const available=!active && !busy && revision!==null;
     model.disabled=!available;
-    byId('mode-note').hidden=model.value!=='qwen3:8b';
+    const deep=model.value==='qwen3:8b';
+    byId('mode-note').hidden=!deep;
+    model.parentElement.classList.toggle('deep',deep);
     byId('clear').disabled=!available || !messages.childElementCount;
     byId('stop').hidden=!waiting;
     byId('stop').disabled=!!active && !sending;

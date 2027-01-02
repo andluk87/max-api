@@ -1,12 +1,23 @@
-body.guest{margin:0;min-height:100dvh}
-.guest main{width:min(100%,1030px);padding:16px 18px 0;margin:0 auto}
-.guest .ai-chat-room{height:calc(100dvh - 74px);min-height:420px;max-height:none;margin-bottom:0}
-.guest-info{display:flex;align-items:center;justify-content:space-between;gap:14px;max-width:980px;margin:0 auto;padding:10px 6px;font-size:13px;color:var(--muted)}
-.guest-info button{font-size:13px;padding:6px 12px}
-#guest-error{max-width:480px;margin:18vh auto;padding:28px}
-#guest-error p{margin-bottom:0;color:var(--muted)}
+/* Standalone guest view. All controls stay within the mobile visual viewport. */
+body.guest{margin:0;min-height:100dvh;background:color-mix(in srgb,var(--surface) 60%,var(--page))}
+.guest main{margin:0 auto}
+#guest-room{min-height:100dvh;display:flex;flex-direction:column}
+.guest #panel-ai-chat{display:flex;flex-direction:column;flex:1;min-height:0}
+.guest .ai-chat-room{height:auto;flex:1 0 0;min-height:410px}
+.guest #guest-room{height:100dvh;min-height:470px}
+.guest .ai-chat-tools{padding:18px clamp(18px,3vw,52px)}
+.guest .ai-chat-footer{padding-bottom:8px}
+.guest-info{padding:5px clamp(18px,3vw,52px) max(13px,env(safe-area-inset-bottom));display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:12px;color:var(--muted)}
+.guest-info>span,.guest-info>div,#guest-close{display:flex;align-items:center;gap:8px}
+.guest-info>span .icon{width:15px;height:15px}
+.guest-info #guest-close{font-size:13px;font-weight:520;border:0;background:transparent;padding:10px;color:var(--muted)}
+#guest-close .icon{width:16px;height:16px}
+#guest-close:hover{color:var(--text)}
+#guest-error{max-width:450px;margin:18vh auto;padding:30px}
+#guest-error h1{margin-bottom:10px}#guest-error p{margin:0}
 @media(max-width:640px){
- .guest main{padding:0}
- .guest .ai-chat-room{border-radius:0;height:calc(100dvh - 62px);min-height:380px}
- .guest-info{padding:8px 14px;font-size:12px}
+  .guest .ai-chat-tools{padding:15px}
+  .guest-info{padding:3px 10px max(5px,env(safe-area-inset-bottom)) 14px;gap:8px;font-size:11px;line-height:1.35}
+  .guest-info>div{gap:0}.guest-info #guest-close{font-size:12px;padding-inline:5px}
+  #guest-error{width:92%;padding:22px}
 }

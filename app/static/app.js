@@ -2,7 +2,83 @@
 const $ = id => document.getElementById(id);
 let managedUser='admin',scopeEpoch=0,isAdministrator=false,newsAllowed=false,aiChatAllowed=false;
 let key = '', timer, qrUrl, busy = false, activeTab = 'connect';
-function notice(text) { $('notice').textContent = text; }
+let feedbackTimer;
+function notice(text) {
+  const box=$('notice');
+  clearTimeout(feedbackTimer);
+  box.textContent = text;
+  box.hidden=false;
+  // Give status updates screen reader time without covering controls permanently.
+  feedbackTimer=setTimeout(()=>{box.hidden=true;},Math.min(30000,Math.max(3500,text.length*90)));
+}
+$('notice').onclick=()=>{$('notice').hidden=true;};
+
+function account(name,role) {
+  const label=$('accountlabel'),initial=$('initial');
+  const title=document.createElement('b');
+  title.textContent=name;
+  label.replaceChildren(title);
+  if(name!==role){
+    const detail=document.createElement('small');detail.textContent=role;
+    label.append(detail);
+  }
+  initial.textContent=(Array.from(name.trim())[0]||'М').toUpperCase();
+  initial.title=label.title=role===name?name:role+' · '+name;
+}
+
+function disclose(button,expanded) {
+  const menu=$(button.getAttribute('aria-controls'));
+  button.setAttribute('aria-expanded',String(expanded));
+  menu.hidden=!expanded;
+}
+const appearance=$('appearance-toggle');
+for(const button of [appearance,$('help-key')]){
+  button.onclick=()=>disclose(button,button.getAttribute('aria-expanded')!=='true');
+}
+document.addEventListener('click',e=>{
+  if(!e.target.closest('.appearance'))disclose(appearance,false);
+});
+document.addEventListener('focusin',e=>{
+  if(!e.target.closest('.appearance'))disclose(appearance,false);
+});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape' && !$('appearance-menu').hidden){disclose(appearance,false);appearance.focus();}
+});
+function revealKey(visible) {
+  const toggle=$('reveal-key');
+  toggle.setAttribute('aria-label',visible?'Скрыть ключ':'Показать ключ');
+  toggle.setAttribute('aria-pressed',String(visible));
+  $('key').type=visible?'text':'password';
+}
+$('reveal-key').onclick=()=>revealKey($('key').type==='password');
+document.addEventListener('visibilitychange',()=>{if(document.hidden)revealKey(false);});
+$('chat-links-jump').onclick=()=>{
+  $('chat-links').scrollIntoView({block:'start'});
+  $('chat-link-name').focus({preventScroll:true});
+};
+document.querySelectorAll('[data-open]').forEach(button=>{
+  button.onclick=()=>showTab(button.dataset.open);
+});
+const connectionStates={
+  connected:['MAX подключён','Можно работать с сообщениями, планировать публикации и настраивать пересылки.'],
+  connecting:['Подключение к MAX','Устанавливаем соединение. Это может занять несколько секунд.'],
+  reconnecting:['Восстанавливаем связь','Дождитесь повторного подключения к MAX.'],
+  authenticating:['Проверяем вход','Подтвердите новое устройство в приложении MAX.'],
+  password_required:['Подтвердите вход','Введите пароль двухфакторной аутентификации.'],
+  qr_pending:['Отсканируйте QR-код','Откройте сканер в приложении MAX и подтвердите вход на новом устройстве.'],
+  error:['Не удалось войти','Проверьте подключение и запросите новый QR-код.'],
+  disconnected:['Подключите MAX','Получите QR-код, отсканируйте его в приложении MAX и подтвердите вход на новом устройстве.']
+};
+function connectionState(state){
+  $('status').dataset.state=state;
+  $('status').title=$('status').textContent;
+  const [title,copy]=connectionStates[state] || connectionStates.disconnected;
+  $('connection-title').textContent=title;
+  $('connection-copy').textContent=copy;
+  $('start').hidden=!['disconnected','error','qr_pending'].includes(state);
+  $('start').querySelector('span').textContent=state==='qr_pending'?'Обновить QR-код':'Получить QR-код';
+  $('qrbox').dataset.connected=String(state==='connected');
+}
 async function api(path, method='GET', body, {signal,stream=false}={}) {
   const epoch=scopeEpoch;
   const multipart = body instanceof FormData;
@@ -37,10 +113,11 @@ function showTab(name,historyMode='push') {
     button.setAttribute('aria-selected',String(selected));button.tabIndex=selected?0:-1;
     $('panel-'+button.dataset.tab).hidden=!selected;
   });
-  if(name==='ai-chat'){
-    $('panel-ai-chat').scrollIntoView({block:'start'});
-    $('tab-ai-chat').scrollIntoView({block:'nearest',inline:'nearest'});
-  }
+  const current=$('tab-'+name);
+  $('page-title').textContent=({news:'Новости',editor:'Редактор',admin:'Администратор'})[name]||current.textContent;
+  if(window.scrollY)window.scrollTo(0,0);
+  current.scrollIntoView?.({block:'nearest',inline:'nearest'});
+  $('notice').hidden=true;
   if(key) {
     const loader={saved:loadSaved,favorites:loadFavorites,queue:loadRuns,logs:()=>loadLogs(),events:loadInbox,relays:()=>RelayUI.load(),news:()=>NewsUI.load(),'ai-chat':()=>AIChatUI.load(),admin:()=>AdminUI.load()}[name];
     if(loader) loader().catch(e=>notice(e.message));
@@ -56,8 +133,8 @@ tabs.forEach(button=>{
   button.addEventListener('keydown',e=>{
     const visible=tabs.filter(tab=>!tab.hidden),index=visible.indexOf(button);
     let target;
-    if(e.key==='ArrowRight')target=(index+1)%visible.length;
-    if(e.key==='ArrowLeft')target=(index-1+visible.length)%visible.length;
+    if(e.key==='ArrowRight'||e.key==='ArrowDown')target=(index+1)%visible.length;
+    if(e.key==='ArrowLeft'||e.key==='ArrowUp')target=(index-1+visible.length)%visible.length;
     if(e.key==='Home')target=0;if(e.key==='End')target=visible.length-1;
     if(target!==undefined){e.preventDefault();visible[target].focus();showTab(visible[target].dataset.tab);}
   });
@@ -73,6 +150,7 @@ function setChatAccess(allowed){
   if(permitted===aiChatAllowed)return;
   aiChatAllowed=permitted;
   $('tab-ai-chat').hidden=!aiChatAllowed;
+  document.querySelector('[data-open="ai-chat"]').hidden=!aiChatAllowed;
   if(!aiChatAllowed){
     AIChatUI.reset();
     if(activeTab==='ai-chat')showTab('connect','replace');
@@ -91,6 +169,7 @@ async function refresh() {
     const state = await (await api('status')).json();
     applyModuleAccess(await (await api('whoami')).json());
     $('status').textContent = labels[state.state] || state.state;
+    connectionState(state.state);
     $('passwordForm').hidden = state.state !== 'password_required';
     $('hint').textContent = state.password_hint || '';
     if (state.qr_available) {
@@ -100,9 +179,9 @@ async function refresh() {
       $('qr').src = qrUrl; $('qr').hidden = false; $('qrtext').hidden = true;
     } else {
       $('qr').hidden = true; $('qrtext').hidden = false;
-      $('qrtext').textContent = state.state === 'connected' ? '✓ Сессия активна' : 'QR не активен';
+      $('qrtext').textContent = state.state === 'connected' ? 'Сессия активна' : '';
     }
-    if (state.error) notice('Вход не завершён: ' + state.error + '. Нажмите «Начать вход / повторить».');
+    if (state.error) notice('Вход не завершён: ' + state.error + '. Нажмите «Получить QR-код».');
   } finally { busy = false; }
 }
 function action(id, fn, event='click') {
@@ -120,13 +199,15 @@ action('loginform', async () => {
   clearInterval(timer);
   key = $('key').value.trim().replace(/^(?:Bearer\s+|API_KEY\s*=\s*)/i,'');
   $('key').value = '';
+  revealKey(false);
   if(!key)throw Error('Введите ключ доступа');
   const identity=await (await api('whoami')).json();
   isAdministrator=identity.role==='admin';$('tab-admin').hidden=!isAdministrator;applyModuleAccess(identity);
-  $('accountlabel').textContent=(isAdministrator?'Администратор · ':'Пользователь · ')+identity.user.name;
+  account(identity.user?.name || (isAdministrator?'Администратор':'Пользователь'),isAdministrator?'Администратор':'Пользователь');
   await refresh();
   $('loginview').hidden=true; $('workspace').hidden=false; document.body.classList.remove('locked');
   showTab(tabFromAddress(),'replace');
+  $('tab-'+activeTab).focus({preventScroll:true});
   await loadFavorites(); await loadSaved(); await loadRuns(); notice('Панель подключена');
   let tick=0;
   timer = setInterval(() => { refresh().catch(e => notice(e.message)); if(activeTab==='relays')RelayUI.load().catch(e=>notice(e.message)); if(activeTab==='queue')loadRuns().catch(e=>notice(e.message)); if(activeTab==='saved' && ++tick%4===0)loadSaved().catch(e=>notice(e.message)); }, 2500);
@@ -495,11 +576,11 @@ async function manageAccount(uid,name){
   ['events','runs','relaylist','relayruns','adminaudit'].forEach(id=>$(id).replaceChildren());
   if(qrUrl)URL.revokeObjectURL(qrUrl);qrUrl=null;$('qr').hidden=true;$('password').value='';
   RelayUI.init({api,notice,showTab,loadChats,allChats,uiButton});
-  $('accountlabel').textContent='Администратор управляет: '+name;
+  account(name,uid==='admin'?'Администратор':'Управление аккаунтом');
   showTab('connect');await loadFavorites();await loadSaved();await loadRuns();await refresh();
   notice('Открыт аккаунт: '+name);
 }
-AdminUI.init({api,notice,uiButton,manageAccount});
+AdminUI.init({api,notice,uiButton,manageAccount,labels});
 
 let logRows=[],logBefore=null;
 async function loadLogs(append=false){
