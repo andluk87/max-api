@@ -2,7 +2,11 @@
 window.AIChatUI=(()=>{
   const byId=name=>document.getElementById('ai-chat-'+name);
   const input=byId('input'), model=byId('model'), log=byId('log'), messages=byId('messages');
-  const labels={'qwen2.5:3b':'Быстро · Qwen 3B','qwen3:8b':'Обдумать · Qwen3 8B'};
+  const labels={
+    'qwen2.5:1.5b':'Турбо · Qwen 1.5B',
+    'qwen2.5:3b':'Быстро · Qwen 3B',
+    'qwen3:8b':'Обдумать · Qwen3 8B'
+  };
   let api, active=null, revision=null, busy=false, poll;
 
   function status(text='',error=false){
@@ -70,6 +74,15 @@ window.AIChatUI=(()=>{
     if(role==='assistant' && text)addCopy(row);
     return row;
   }
+  function addTiming(row,ms){
+    if(!Number.isFinite(ms) || ms<0)return;
+    const elapsed=ms<100 ? (ms<1?'<1':Math.round(ms))+' мс'
+      : (ms/1000).toLocaleString('ru-RU',{maximumFractionDigits:ms<60000?1:0,useGrouping:false})+' с';
+    const timing=note('Начало','ai-chat-latency');
+    timing.append(note(' ответа','d-none d-sm-inline'),' за '+elapsed);
+    timing.title=timing.textContent;
+    row.querySelector('.ai-chat-meta').append(timing);
+  }
   function addCopy(row){
     const copy=document.createElement('button');
     copy.type='button';copy.className='ai-chat-copy';copy.textContent='Копировать';
@@ -122,7 +135,8 @@ window.AIChatUI=(()=>{
   // A JSON line and a UTF-8 character may both span several network chunks.
   async function readAnswer(response,task,row){
     const reader=response.body.getReader(),decoder=new TextDecoder();
-    const text=row.querySelector('.ai-chat-text');
+    const text=document.createTextNode('');
+    row.querySelector('.ai-chat-text').append(text);
     let pending='';
     try{
       while(active===task){
@@ -136,18 +150,23 @@ window.AIChatUI=(()=>{
           let part;
           try{part=JSON.parse(line);}catch{throw Error('Не удалось прочитать ответ сервера.');}
           if(part.error)throw Error(part.error);
-          if(part.thinking && !text.textContent)status('Обдумываю…');
+          if(part.thinking && !text.length)status('Обдумываю…');
           if(typeof part.delta==='string' && part.delta){
             const scroll=follow();
-            if(!text.textContent)status('Печатаю…');
-            text.append(part.delta);
+            if(!text.length)status('Печатаю…');
+            text.appendData(part.delta);
             if(scroll)bottom();
           }
           if(part.done){
-            if(!text.textContent || !Number.isInteger(part.revision))throw Error('Получен неполный ответ.');
-            revision=part.revision;addCopy(row);
+            if(!text.length || !Number.isInteger(part.revision))throw Error('Получен неполный ответ.');
+            revision=part.revision;
+            addTiming(row,part.first_ms);
+            addCopy(row);
             while(messages.childElementCount>100)messages.firstElementChild.remove();
-            status(part.truncated?'Ответ достиг лимита длины. Можно попросить ИИ продолжить.':'');
+            const notices=[];
+            if(part.fallback)notices.push('Для «Турбо» нужна модель Qwen 1.5B. Пока она не установлена, отвечает Qwen 3B.');
+            if(part.truncated)notices.push('Ответ достиг лимита длины. Можно попросить ИИ продолжить.');
+            status(notices.join(' '));
             return;
           }
         }

@@ -105,8 +105,8 @@ if action == 'filter':
         sys.exit('Проверка изоляции не пройдена.')
     sys.exit(0)
 info = json.loads(call('/openapi.json'))['info']
-if info.get('title')!='MAX User Account API' or info.get('version') not in ('1.14.3', '1.14.4'):
-    sys.exit('Дождитесь установки MAX API 1.14.3 или 1.14.4.')
+if info.get('title')!='MAX User Account API' or info.get('version') not in ('1.14.3', '1.14.4', '1.14.5'):
+    sys.exit('Дождитесь установки MAX API 1.14.3, 1.14.4 или 1.14.5.')
 links = '/api/admin/chat-links'
 current = json.loads(call(links, auth=key))['links']
 if action == 'prepare':
@@ -136,8 +136,8 @@ def docker(*args, source=None, timeout=25):
 
 
 def backend():
-    if not Path('compose.yaml').is_file() or Path('VERSION').read_text().strip() not in ('1.14.3', '1.14.4'):
-        raise RuntimeError('Сначала завершите установку MAX API 1.14.3 или 1.14.4 в этой папке.')
+    if not Path('compose.yaml').is_file() or Path('VERSION').read_text().strip() not in ('1.14.3', '1.14.4', '1.14.5'):
+        raise RuntimeError('Сначала завершите установку MAX API 1.14.3, 1.14.4 или 1.14.5 в этой папке.')
     cmd = ['compose']
     for path in ('compose.yaml', 'compose.news.yaml', 'compose.build-network.yaml', 'compose.host-network.yaml'):
         if Path(path).is_file():

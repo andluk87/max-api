@@ -83,6 +83,8 @@ const path=require('node:path');
   await page.locator('#unlock').click();
   await page.locator('#workspace').waitFor();
   await tab.click();
+  await page.waitForFunction(()=>document.getElementById('ai-chat-model').options.length===2);
+  assert.equal(await model.inputValue(),models[0]); // previous server without Turbo
   await model.selectOption(models[1]);
   await page.locator('#ai-chat-mode-note').waitFor();
   assert.equal(await send.isDisabled(),true);
@@ -96,6 +98,9 @@ const path=require('node:path');
   await stop.waitFor();
   finish();
   await answer.filter({hasText:last}).waitFor();
+  await log.locator('.ai-chat-copy').waitFor();
+  assert.equal(await log.locator('.ai-chat-latency').count(),0);
+  assert.equal(await answer.evaluate(el=>el.childNodes.length),1);
   assert.equal(await answer.textContent(),first+last);
   assert.equal(await log.locator('.ai-chat-message[data-role=user] .ai-chat-text').textContent(),question);
   assert.equal(await log.locator('.ai-chat-text b,.ai-chat-text i').count(),0);

@@ -1,11 +1,18 @@
 import asyncio
 import json
 from fastapi.testclient import TestClient
+import pytest
 
 from app.ai_chat import _Reply
 from app.gateway import Gateway
 from app.main import create_app
 from test_api import KEY, HEADERS
+
+
+@pytest.fixture(autouse=True)
+def offline(monkeypatch):
+    # No Docker DNS lookup or accidental access to a developer's real Ollama.
+    monkeypatch.setenv('AI_CHAT_OLLAMA', 'http://127.0.0.1:1')
 
 
 def auth(token):
@@ -38,7 +45,7 @@ def test_link_access_history_revocation_and_restart(tmp_path, monkeypatch):
             assert c.get(path, headers=h).status_code == 401, path
         assert c.post(links, headers=h, json={'name':'x'}).status_code == 401
         assert c.get(endpoint, headers={**h, 'X-User-ID':'admin'}).status_code == 403
-        assert c.get(endpoint, headers=h).json()['model'] == 'qwen2.5:3b'
+        assert c.get(endpoint, headers=h).json()['model'] == 'qwen2.5:1.5b'
         data = {'revision':0,'message':'приватное сообщение'}
         assert c.post(endpoint, headers=h, json=dict(data, model='cloud:model')).status_code == 422
         response = c.post(endpoint, headers=h, json=data)
@@ -108,3 +115,27 @@ def test_stop_and_revoke_while_generating(tmp_path, monkeypatch):
                 assert c.get('/api/ai-chat', headers=h).status_code == 401
             worker.join(timeout=3)
             assert not worker.is_alive()
+
+
+def test_warmup_is_shared_and_never_awaited_by_guest(tmp_path, monkeypatch):
+    import threading
+    started, cancelled = threading.Event(), threading.Event()
+    calls = []
+
+    async def warm(base, root):
+        calls.append(root)
+        started.set()
+        try:
+            await asyncio.sleep(30)
+        finally:
+            cancelled.set()
+
+    monkeypatch.setattr('app.chat_access.warm_turbo', warm)
+    with TestClient(chat_app(tmp_path)) as c:
+        assert c.get('/api/ai-chat').status_code == 401 and not calls
+        token = c.post('/api/admin/chat-links', headers=HEADERS, json={'name':'Гость'}).json()['token']
+        assert not c.get('/api/ai-chat', headers=auth(token)).json()['busy']
+        assert started.wait(timeout=2) and not cancelled.is_set()
+        assert c.get('/api/ai-chat', headers=HEADERS).json()['messages'] == []
+        assert calls == [tmp_path]
+    assert cancelled.is_set()

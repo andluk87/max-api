@@ -1,4 +1,5 @@
 """Chat-only links are separate from MAX accounts and cannot authorize panel routes."""
+import asyncio
 import hmac
 import secrets
 import time
@@ -7,7 +8,7 @@ import uuid
 from fastapi import Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from .ai_chat import Chat, ChatRequest
+from .ai_chat import Chat, ChatRequest, TURBO, _endpoint, warm_turbo
 
 
 class LinkName(BaseModel):
@@ -18,6 +19,8 @@ class ChatAccess:
     def __init__(self, gateway):
         self.gateway = gateway
         self.rooms = {}
+        self.warm_task = None
+        self.next_warm = 0
         self.install(gateway.control)
 
     def start(self):
@@ -38,8 +41,23 @@ class ChatAccess:
             await chat.stop()
 
     async def close(self):
+        if self.warm_task is not None:
+            self.warm_task.cancel()
+            await asyncio.gather(self.warm_task, return_exceptions=True)
         for uid in list(self.rooms):
             await self.revoke(uid)
+
+    def preheat(self):
+        # A single opportunistic warm-up for the whole instance, never per guest.
+        now = time.monotonic()
+        if now < self.next_warm or (self.warm_task and not self.warm_task.done()):
+            return
+        self.next_warm = now + 60
+        try:
+            base = _endpoint(None, self.gateway.news.settings)
+        except ValueError:
+            return
+        self.warm_task = asyncio.create_task(warm_turbo(base, self.gateway.root))
 
     async def resolve(self, request: Request):
         # Resolve at request time, including after a slow POST body. A conversation
@@ -73,7 +91,7 @@ class ChatAccess:
         if uid not in self.rooms:
             directory.mkdir(mode=0o700, parents=True, exist_ok=True)
             # Only the server administrator's local model endpoint is used.
-            self.rooms[uid] = Chat(directory, g.news.settings)
+            self.rooms[uid] = Chat(directory, g.news.settings, root=g.root)
         return self.rooms[uid]
 
     def install(self, api):
@@ -105,7 +123,10 @@ class ChatAccess:
 
         @api.get('/api/ai-chat')
         async def history(room=Depends(self.resolve)):
-            return room.state()
+            state = room.state()
+            if not state['busy'] and state['model'] == TURBO:
+                self.preheat()
+            return state
 
         @api.post('/api/ai-chat')
         async def message(body: ChatRequest, room=Depends(self.resolve)):
