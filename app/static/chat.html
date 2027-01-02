@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ru" data-bs-theme="light" data-palette="iris">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Чат с ИИ</title>
+  <script src="/ui/theme.js"></script>
+  <link rel="stylesheet" href="/ui/bootstrap.min.css">
+  <link rel="stylesheet" href="/ui/style.css">
+  <link rel="stylesheet" href="/ui/guest.css">
+  <script defer src="/ui/ai-chat.js"></script>
+  <script defer src="/ui/guest.js"></script>
+</head>
+<body class="guest">
+<main>
+  <section id="guest-error" role="status" hidden><h1>Чат с ИИ</h1><p id="guest-message"></p></section>
+  <div id="guest-room" hidden>
+    <!-- CHAT -->
+    <div class="guest-info"><span>История видна всем, у кого есть эта ссылка.</span>
+      <button id="guest-close" type="button" class="secondary">Выйти</button>
+    </div>
+  </div>
+</main>
+</body>
+</html>

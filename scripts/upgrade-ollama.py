@@ -176,8 +176,8 @@ if fetch(urllib.request.Request(origin + '/healthz'), 3) != {'ok': True}:
     sys.exit('Не пройдена проверка MAX API /healthz.')
 spec = fetch(urllib.request.Request(origin + '/openapi.json'), 10)
 info = spec.get('info', {}) if isinstance(spec, dict) else {}
-if info.get('title') != 'MAX User Account API' or info.get('version') != '1.14.2':
-    sys.exit('Ожидается работающий MAX API 1.14.2. Проверьте версию контейнера max-api.')
+if info.get('title') != 'MAX User Account API' or info.get('version') not in ('1.14.2', '1.14.3'):
+    sys.exit('Ожидается работающий MAX API 1.14.2 или 1.14.3. Проверьте версию контейнера max-api.')
 
 def request(changes=None):
     data = json.dumps(changes).encode() if changes else None
@@ -217,6 +217,25 @@ async def probe(cfg):
 cfg = request()['settings']
 if op == 'read':
     print(json.dumps(current(cfg)))
+elif op == 'verify_chat':
+    if info.get('version') != '1.14.3' or 'ollama_warm' not in cfg:
+        sys.exit('Требуется MAX API 1.14.3 с настройками Ollama.')
+    # The guest page must not include the administrative workspace.
+    with client.open(origin + '/chat', timeout=10) as page:
+        html = page.read()
+    if b'panel-ai-chat' not in html or b'panel-admin' in html:
+        sys.exit('Не удалось проверить отдельную страницу чата.')
+    print('Проверена страница /chat и версия MAX API 1.14.3.')
+elif op == 'tune':
+    if current(cfg) != params['expected'] or cfg['provider'] != 'ollama' or 'ollama_threads' not in cfg:
+        sys.exit('Настройки модели изменились. Проверьте настройки в панели.')
+    tuned = dict(ollama_warm=True, ollama_threads=params['threads'], ollama_fast=False)
+    if any(cfg.get(k) != v for k,v in tuned.items()):
+        request(dict(cfg, **tuned))
+    actual = request()['settings']
+    if any(actual.get(k) != v for k,v in tuned.items()):
+        sys.exit('Не удалось подтвердить настройки процессора.')
+    print('Пересказ Qwen 7B в обычном режиме. Модель хранится в памяти до 30 минут.')
 elif op == 'test':
     target=params['target']
     if target['provider'] != 'ollama':

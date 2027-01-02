@@ -1,0 +1,12 @@
+body.guest{margin:0;min-height:100dvh}
+.guest main{width:min(100%,1030px);padding:16px 18px 0;margin:0 auto}
+.guest .ai-chat-room{height:calc(100dvh - 74px);min-height:420px;max-height:none;margin-bottom:0}
+.guest-info{display:flex;align-items:center;justify-content:space-between;gap:14px;max-width:980px;margin:0 auto;padding:10px 6px;font-size:13px;color:var(--muted)}
+.guest-info button{font-size:13px;padding:6px 12px}
+#guest-error{max-width:480px;margin:18vh auto;padding:28px}
+#guest-error p{margin-bottom:0;color:var(--muted)}
+@media(max-width:640px){
+ .guest main{padding:0}
+ .guest .ai-chat-room{border-radius:0;height:calc(100dvh - 62px);min-height:380px}
+ .guest-info{padding:8px 14px;font-size:12px}
+}

@@ -61,6 +61,8 @@ def test_existing_settings_use_full_ollama_prompt(tmp_path):
         try:
             n.put('settings', {'model': 'qwen2.5:7b'})
             assert n.settings().ollama_fast is False
+            assert n.settings().ollama_warm is False
+            assert n.settings().ollama_threads == 0
             n.request = AsyncMock(return_value=response(title='Новый зал', summary=SUMMARY))
             result = await n.generate(ARTICLE)
             payload = n.request.call_args.kwargs['json']
@@ -68,9 +70,45 @@ def test_existing_settings_use_full_ollama_prompt(tmp_path):
             assert TEXT in payload['prompt']
             assert payload['options']['num_predict'] >= 1024
             assert 'keep_alive' not in payload
+            assert 'num_thread' not in payload['options']
         finally:
             await n.close()
     asyncio.run(run())
+
+
+@pytest.mark.parametrize('warm,threads,rewrite', [(True, 0, True), (True, 8, False), (False, 256, True)])
+def test_cpu_options_preserve_full_quality(tmp_path, warm, threads, rewrite):
+    async def run():
+        n = News(tmp_path)
+        try:
+            cfg = Settings(model='qwen2.5:7b', ollama_warm=warm, ollama_threads=threads, rewrite_title=rewrite)
+            n.put('settings', cfg.model_dump())
+            assert not n.settings().ollama_fast
+            n.request = AsyncMock(return_value=response(title='Новый зал', summary=SUMMARY))
+            result = await n.generate(ARTICLE)
+            payload = n.request.call_args.kwargs['json']
+            assert payload['model'] == cfg.model
+            assert TEXT in payload['prompt'] and '400–600' in payload['prompt']
+            assert payload['options']['num_predict'] >= 1024
+            assert result['ai_title'] == ('Новый зал' if rewrite else TITLE)
+            assert ('title' in payload['format']['required']) == rewrite
+            if warm:
+                assert payload['keep_alive'] == '30m'
+            else:
+                assert 'keep_alive' not in payload
+            if threads:
+                assert payload['options']['num_thread'] == threads
+            else:
+                assert 'num_thread' not in payload['options']
+        finally:
+            await n.close()
+    asyncio.run(run())
+
+
+@pytest.mark.parametrize('threads', [-1, 257])
+def test_invalid_ollama_thread_count_is_rejected(threads):
+    with pytest.raises(ValueError, match='ollama_threads'):
+        Settings(ollama_threads=threads)
 
 
 def test_fast_timeout_reports_failure_without_replaying_generation(tmp_path):
@@ -122,7 +160,8 @@ def test_ollama_fast_setting_does_not_change_yandex(tmp_path, monkeypatch):
             monkeypatch.setattr('app.news.yandex_complete', cloud)
             n.request = AsyncMock(side_effect=AssertionError('unexpected Ollama call'))
             for fast in (False, True):
-                cfg = Settings(provider='yandex', yandex_folder_id='folder-1', ollama_fast=fast)
+                cfg = Settings(provider='yandex', yandex_folder_id='folder-1', ollama_fast=fast,
+                               ollama_warm=fast, ollama_threads=8 if fast else 0)
                 n.put('settings', cfg.model_dump())
                 await n.generate(ARTICLE)
             assert cloud.await_count == 2

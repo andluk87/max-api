@@ -1,28 +1,30 @@
 'use strict';
 const $ = id => document.getElementById(id);
-let managedUser='admin',scopeEpoch=0,isAdministrator=false,newsAllowed=false;
+let managedUser='admin',scopeEpoch=0,isAdministrator=false,newsAllowed=false,aiChatAllowed=false;
 let key = '', timer, qrUrl, busy = false, activeTab = 'connect';
 function notice(text) { $('notice').textContent = text; }
-async function api(path, method='GET', body) {
+async function api(path, method='GET', body, {signal,stream=false}={}) {
   const epoch=scopeEpoch;
   const multipart = body instanceof FormData;
-  let response = await fetch('/api/' + path, {method, headers: {
+  let response = await fetch('/api/' + path, {method,signal, headers: {
     Authorization: 'Bearer ' + key, ...(isAdministrator && managedUser!=='admin' && !path.startsWith('admin/')?{'X-User-ID':managedUser}:{}), ...(body && !multipart ? {'Content-Type':'application/json'} : {})
   }, ...(body ? {body: multipart ? body : JSON.stringify(body)} : {})});
+  if(stream && response.ok && epoch===scopeEpoch)return response;
   const bytes=await response.arrayBuffer();
   if(epoch!==scopeEpoch)throw Error('Аккаунт изменён; предыдущий запрос отменён');
   response=new Response(response.status===204?null:bytes,{status:response.status,headers:response.headers});
   if (!response.ok) {
+    if(response.status===401 || (response.status===403 && path.startsWith('ai-chat')))setChatAccess(false);
     const data = await response.json().catch(() => ({}));
     const requestId=response.headers.get('X-Request-ID');
     throw new Error((typeof data.detail === 'string' ? data.detail : Array.isArray(data.detail) ? data.detail.map(e => e.loc.join('.') + ': ' + e.msg).join('; ') : 'Ошибка HTTP ' + response.status)+(requestId?' · Запрос: '+requestId:''));
   }
   return response;
 }
-const tabNames=new Set(['connect','editor','saved','favorites','queue','events','relays','logs','admin','news']);
+const tabNames=new Set(['connect','editor','saved','favorites','queue','events','relays','logs','admin','news','ai-chat']);
 function tabFromAddress(){return location.hash.slice(1)||'connect';}
 function showTab(name,historyMode='push') {
-  if(!tabNames.has(name)||(name==='admin'&&!isAdministrator)||(name==='news'&&!newsAllowed)){name='connect';historyMode='replace';}
+  if(!tabNames.has(name)||(name==='admin'&&!isAdministrator)||(name==='news'&&!newsAllowed)||(name==='ai-chat'&&!aiChatAllowed)){name='connect';historyMode='replace';}
   const fragment='#'+name;
   if(location.hash!==fragment){
     const url=new URL(location.href);url.hash=fragment;
@@ -35,8 +37,12 @@ function showTab(name,historyMode='push') {
     button.setAttribute('aria-selected',String(selected));button.tabIndex=selected?0:-1;
     $('panel-'+button.dataset.tab).hidden=!selected;
   });
+  if(name==='ai-chat'){
+    $('panel-ai-chat').scrollIntoView({block:'start'});
+    $('tab-ai-chat').scrollIntoView({block:'nearest',inline:'nearest'});
+  }
   if(key) {
-    const loader={saved:loadSaved,favorites:loadFavorites,queue:loadRuns,logs:()=>loadLogs(),events:loadInbox,relays:()=>RelayUI.load(),news:()=>NewsUI.load(),admin:()=>AdminUI.load()}[name];
+    const loader={saved:loadSaved,favorites:loadFavorites,queue:loadRuns,logs:()=>loadLogs(),events:loadInbox,relays:()=>RelayUI.load(),news:()=>NewsUI.load(),'ai-chat':()=>AIChatUI.load(),admin:()=>AdminUI.load()}[name];
     if(loader) loader().catch(e=>notice(e.message));
   }
 }
@@ -45,14 +51,15 @@ window.addEventListener('hashchange',()=>{
   showTab(tabFromAddress(),'replace');
 });
 const tabs=[...document.querySelectorAll('[data-tab]')];
-tabs.forEach((button,index)=>{
+tabs.forEach(button=>{
   button.addEventListener('click',()=>showTab(button.dataset.tab));
   button.addEventListener('keydown',e=>{
+    const visible=tabs.filter(tab=>!tab.hidden),index=visible.indexOf(button);
     let target;
-    if(e.key==='ArrowRight')target=(index+1)%tabs.length;
-    if(e.key==='ArrowLeft')target=(index-1+tabs.length)%tabs.length;
-    if(e.key==='Home')target=0;if(e.key==='End')target=tabs.length-1;
-    if(target!==undefined){e.preventDefault();tabs[target].focus();showTab(tabs[target].dataset.tab);}
+    if(e.key==='ArrowRight')target=(index+1)%visible.length;
+    if(e.key==='ArrowLeft')target=(index-1+visible.length)%visible.length;
+    if(e.key==='Home')target=0;if(e.key==='End')target=visible.length-1;
+    if(target!==undefined){e.preventDefault();visible[target].focus();showTab(visible[target].dataset.tab);}
   });
 });
 function uiButton(text, handler, className='secondary') {
@@ -61,7 +68,18 @@ function uiButton(text, handler, className='secondary') {
   return button;
 }
 const labels = {disconnected:'Отключён',connecting:'Подключение…',qr_pending:'Ожидает QR',password_required:'Нужен пароль 2FA',authenticating:'Проверка пароля…',connected:'Аккаунт подключён',reconnecting:'Переподключение…',error:'Ошибка входа'};
+function setChatAccess(allowed){
+  const permitted=allowed===true && managedUser==='admin';
+  if(permitted===aiChatAllowed)return;
+  aiChatAllowed=permitted;
+  $('tab-ai-chat').hidden=!aiChatAllowed;
+  if(!aiChatAllowed){
+    AIChatUI.reset();
+    if(activeTab==='ai-chat')showTab('connect','replace');
+  }
+}
 function applyModuleAccess(identity){
+  setChatAccess(identity.modules?.ai_chat);
   const allowed=identity.modules?.news===true;
   if(newsAllowed&&!allowed){NewsUI.reset();if(activeTab==='news')showTab('connect','replace');}
   newsAllowed=allowed;$('tab-news').hidden=!allowed;
@@ -468,7 +486,7 @@ action('logout',()=>location.reload());
 async function manageAccount(uid,name){
   if(!isAdministrator)return;
   if(!confirm('Открыть аккаунт «'+name+'»? Несохранённые изменения редактора и ИИ-парсера будут сброшены.'))return;
-  NewsUI.reset();
+  NewsUI.reset();setChatAccess(false);
   managedUser=uid;scopeEpoch++;logRows=[];logBefore=null;$('logentries').replaceChildren();$('logstatus').textContent='';$('morelogs').hidden=true;
   directory.clear();selectedChats.clear();favorites.clear();savedMessages=[];savedGeneration++;
   inboxRows=[];inboxGeneration++;inboxBefore=null;inboxLive=false;
@@ -496,3 +514,4 @@ $('loglevel').onchange=()=>loadLogs().catch(e=>notice(e.message));
 $('exportlogs').onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(logRows,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='max-logs-'+managedUser+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
 
 NewsUI.init({api,notice,uiButton});
+AIChatUI.init({api});

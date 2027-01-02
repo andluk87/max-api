@@ -105,6 +105,8 @@ class Settings(BaseModel):
     ollama: str = 'http://ollama:11434'
     model: str = 'qwen2.5:3b'
     ollama_fast: bool = False
+    ollama_warm: bool = False
+    ollama_threads: int = Field(0, ge=0, le=256)
     automatic: bool = False
     length: int = Field(600, ge=400, le=2000)
     rewrite_title: bool = True
@@ -416,8 +418,10 @@ class News:
             'model': cfg.model, 'prompt': prompt, 'stream': False, 'format': schema,
             'options': {'temperature': 0.1, 'num_predict': max_tokens},
         }
-        if cfg.ollama_fast:
+        if cfg.ollama_fast or cfg.ollama_warm:
             payload['keep_alive'] = '30m'
+        if cfg.ollama_threads:
+            payload['options']['num_thread'] = cfg.ollama_threads
         started = time.monotonic()
         try:
             response = await self.request('POST', cfg.ollama + '/api/generate', json=payload)

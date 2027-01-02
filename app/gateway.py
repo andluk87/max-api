@@ -13,6 +13,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel,Field
 from .service import Service
+from .chat_access import ChatAccess
 from .diagnostics import emit, request_context
 
 
@@ -41,15 +42,18 @@ class Gateway:
             CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY,created REAL,action TEXT,uid TEXT);
             CREATE TABLE IF NOT EXISTS modules(uid TEXT,module TEXT,enabled INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(uid,module));
             ''');self.db.commit()
+            self.chat.start()
             emit(self.root,'server_started')
             await self.tenant('admin')
             self.news = self.apps['admin'][0].state.news
             for row in self.db.execute('SELECT id FROM users WHERE enabled=1').fetchall():await self.tenant(row['id'])
             try:yield
             finally:
+                await self.chat.close()
                 for uid in list(self.apps):await self.stop(uid)
                 self.db.close()
         self.control=FastAPI(lifespan=lifespan,docs_url=None,redoc_url=None)
+        self.chat=ChatAccess(self)
         self.routes()
         from .news import install
         install(self)
@@ -76,6 +80,7 @@ class Gateway:
             context=app.router.lifespan_context(app);await context.__aenter__();self.apps[uid]=(app,context)
         return self.apps[uid][0]
     async def stop(self,uid):
+        await self.chat.revoke(uid)
         pair=self.apps.pop(uid,None)
         if pair:await pair[1].__aexit__(None,None,None)
     def summary(self,uid):
@@ -105,7 +110,7 @@ class Gateway:
         row=self.db.execute('SELECT COALESCE(SUM(requests),0),COALESCE(SUM(errors),0) FROM request_stats WHERE uid=?',(uid,)).fetchone()
         stats['api_requests'],stats['api_errors']=row
         stats.update({r[0]:r[1] for r in self.db.execute('SELECT kind,count FROM direct_stats WHERE uid=?',(uid,))})
-        result['modules']={'news': self.news_allowed(uid)}
+        result['modules']={'news': self.news_allowed(uid), 'ai_chat': self.chat.allowed(uid)}
         result['stats']=stats;return result
 
     def routes(self):
@@ -136,6 +141,7 @@ class Gateway:
                 with self.db:
                     self.db.execute('UPDATE users SET key_hash=? WHERE id=?', (self.digest(key), uid))
                     self.record('rotate_key', uid)
+                await self.chat.revoke(uid)
             return {'api_key':key, 'user':user}
         @api.patch('/api/admin/users/{uid}/enabled')
         async def enabled(uid:str,body:Enabled):
@@ -159,6 +165,19 @@ class Gateway:
                         news.task = asyncio.create_task(news.run())
                 self.record('news_enable' if body.enabled else 'news_disable', uid)
             return {'modules': {'news': body.enabled}}
+        @api.patch('/api/admin/users/{uid}/modules/ai-chat')
+        async def chat_access(uid:str, body:Enabled):
+            if uid == 'admin':
+                raise HTTPException(422, 'Администратору чат доступен по умолчанию')
+            async with self.lock(uid):
+                self.user(uid)
+                with self.db:
+                    self.db.execute("INSERT OR REPLACE INTO modules(uid,module,enabled) VALUES(?,'ai_chat',?)",
+                                    (uid, int(body.enabled)))
+                if not body.enabled:
+                    await self.chat.revoke(uid)
+                self.record('chat_enable' if body.enabled else 'chat_disable', uid)
+            return {'modules': {'ai_chat': body.enabled}}
         @api.delete('/api/admin/users/{uid}')
         async def delete(uid:str):
             if uid=='admin':raise HTTPException(422,'Нельзя удалить администратора')
@@ -197,6 +216,8 @@ class Gateway:
         if scope['type']=='lifespan':return await self.control(scope,receive,send)
         if scope['type']!='http':return
         path=scope['path'];headers=dict(scope.get('headers',[]));token=headers.get(b'authorization',b'').decode('latin1')
+        if path in ('/api/ai-chat', '/api/ai-chat/stop'):
+            return await self.control(scope, receive, self.no_cache(send))
         key=token[7:] if token.startswith('Bearer ') else ''
         is_admin=bool(key) and hmac.compare_digest(key.encode(),self.admin_key.encode())
         uid=None
@@ -222,7 +243,9 @@ class Gateway:
                     row=self.db.execute('SELECT key_hash,enabled FROM users WHERE id=?',(uid,)).fetchone()
                     if not row or not row['enabled'] or not hmac.compare_digest(row['key_hash'],self.digest(key)):return await error(401,'Ключ отозван или пользователь заблокирован')
                 if path=='/api/whoami':
-                    return await JSONResponse({'role':'admin' if is_admin else 'user','user':user,'modules':{'news':self.news_allowed(uid)}})(scope,receive,self.no_cache(send))
+                    return await JSONResponse({'role':'admin' if is_admin else 'user','user':user,'modules':{
+                        'news':self.news_allowed(uid), 'ai_chat': self.chat.allowed(uid) and (not is_admin or uid=='admin')
+                    }})(scope,receive,self.no_cache(send))
                 if (path == '/api/news' or path.startswith('/api/news/')) and not self.news_allowed(uid):
                     return await error(403,'Модуль ИИ-парсера не включён администратором')
                 app=await self.tenant(uid)

@@ -7,7 +7,7 @@ from pathlib import Path
 
 import qrcode
 from fastapi import Depends, FastAPI, HTTPException, Query, UploadFile, File, Form
-from fastapi.responses import FileResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, Field, field_validator, ValidationError
 
@@ -62,7 +62,7 @@ def create_app(service=None, api_key=None, run_scheduler=True, restore_session=T
             await s.stop()
             s.db.close()
 
-    app = FastAPI(title='MAX User Account API', version='1.14.2', lifespan=lifespan, docs_url=None, redoc_url=None)
+    app = FastAPI(title='MAX User Account API', version='1.14.3', lifespan=lifespan, docs_url=None, redoc_url=None)
 
     async def auth(credentials: HTTPAuthorizationCredentials = Depends(bearer)):
         if credentials is None or not secrets.compare_digest(credentials.credentials.encode(), key.encode()):
@@ -94,9 +94,16 @@ def create_app(service=None, api_key=None, run_scheduler=True, restore_session=T
     async def index():
         return FileResponse(Path(__file__).parent / 'static/index.html')
 
+    @app.get('/chat', include_in_schema=False)
+    async def guest_chat():
+        static = Path(__file__).parent / 'static'
+        panel = (static / 'index.html').read_text().split('<!-- AI_CHAT_START -->', 1)[1].split('<!-- AI_CHAT_END -->', 1)[0]
+        panel = panel.replace('role="tabpanel" aria-labelledby="tab-ai-chat" hidden', '')
+        return HTMLResponse((static / 'chat.html').read_text().replace('<!-- CHAT -->', panel))
+
     @app.get('/ui/{name}', include_in_schema=False)
     async def assets(name: str):
-        if name not in {'app.js', 'style.css', 'schedule.js', 'rich.js', 'relays.js', 'admin.js', 'news.js', 'theme.js', 'bootstrap.min.css'}:
+        if name not in {'app.js', 'style.css', 'schedule.js', 'rich.js', 'relays.js', 'admin.js', 'news.js', 'theme.js', 'bootstrap.min.css', 'ai-chat.js', 'guest.js', 'guest.css'}:
             raise HTTPException(404)
         return FileResponse(Path(__file__).parent / 'static' / name)
 
